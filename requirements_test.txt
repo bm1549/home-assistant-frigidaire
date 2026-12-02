@@ -1,2 +1,3 @@
-pytest-homeassistant-custom-component==0.13.364
+pytest-homeassistant-custom-component==0.13.375
+pytest-cov==7.1.0
 frigidaire==1.4.0
