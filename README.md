@@ -136,17 +136,16 @@ same email and password as in the app. The integration polls the cloud every 30 
 
 Existing entries use this method and keep working unchanged after upgrading.
 
-### API key (beta)
+### API key
 
 For accounts that sign in to the Frigidaire app with **Google or Apple**, which have no password
-to enter, or for anyone who prefers the official Electrolux API. This method is labelled **beta**
-while it gains real-world use.
+to enter, or for anyone who prefers the official Electrolux API.
 
 1. Sign in to the [Electrolux developer portal](https://developer.electrolux.one/dashboard) with your
    Frigidaire account.
 2. Create an API key. The portal shows three values: the **API key**, an **access token** and a
    **refresh token**.
-3. In Home Assistant, choose **API key (beta), required for Google or Apple sign-in** and paste the
+3. In Home Assistant, choose **API key, required for Google or Apple sign-in** and paste the
    three values.
 
 Changes reach Home Assistant through a live event stream as they happen, and the integration
@@ -186,7 +185,7 @@ The 0.1.27 release introduces device grouping, per-device switch configuration, 
 ## If something goes wrong
 
 - **Integration doesn't show up in the list?** Restart HA one more time. Also double-check the folder path — it should be `/config/custom_components/frigidaire/`, not nested deeper.
-- **Login keeps failing?** Make sure you're using the same email and password as the Frigidaire mobile app. No extra spaces. If you sign in to the app with Google or Apple, use the [API key](#api-key-beta) method instead.
+- **Login keeps failing?** Make sure you're using the same email and password as the Frigidaire mobile app. No extra spaces. If you sign in to the app with Google or Apple, use the [API key](#api-key) method instead.
 - **Changed your Frigidaire password, or the API key stopped working?** Home Assistant shows a **Re-authenticate** prompt on the integration; enter the new password, or a new API key, access token and refresh token from the developer portal, and the entry reloads. No need to remove and re-add it. The prompt keeps the entry's method; see [Changing the sign-in method](#changing-the-sign-in-method) to switch.
 - **No devices after a successful login?** Open the Frigidaire app and confirm your appliances are online there. If the app can't see them, HA won't either.
 

@@ -1,4 +1,4 @@
-"""API key sign-in, through the official Electrolux API (beta).
+"""API key sign-in, through the official Electrolux API.
 
 This is the method for accounts that sign in to the Frigidaire app with Google or Apple, which
 have no password to give. The user copies an API key, an access token and a refresh token from

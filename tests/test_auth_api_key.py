@@ -44,11 +44,13 @@ def test_api_key_is_the_last_menu_entry() -> None:
     assert api_key.RESYNC_INTERVAL == timedelta(minutes=5)
 
 
-def test_the_menu_labels_the_method_beta_and_the_refused_tokens_error_is_worded() -> None:
+def test_the_menu_labels_the_method_and_the_refused_tokens_error_is_worded() -> None:
     en = Path(__file__).resolve().parents[1] / "custom_components" / "frigidaire" / "translations" / "en.json"
-    config = json.loads(en.read_text())["config"]
-    assert config["step"]["user"]["menu_options"]["api_key"] == "API key (beta), required for Google or Apple sign-in"
-    assert config["step"]["api_key"]["title"] == "API key (beta)"
+    text = en.read_text()
+    assert "beta" not in text.lower()
+    config = json.loads(text)["config"]
+    assert config["step"]["user"]["menu_options"]["api_key"] == "API key, required for Google or Apple sign-in"
+    assert config["step"]["api_key"]["title"] == "API key"
     assert "{portal_url}" in config["step"]["api_key"]["description"]
     assert "Generate new tokens" in config["error"]["credentials_in_use"]
 
