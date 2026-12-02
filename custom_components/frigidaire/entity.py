@@ -7,14 +7,14 @@ from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from frigidaire import Appliance, AsyncFrigidaire, CommandRejectedError
+from frigidaire import Appliance, AsyncFrigidaire, AuthenticationError, CommandRejectedError, FrigidaireException
 
 from .const import DOMAIN
 from .coordinator import FrigidaireCoordinator
@@ -37,9 +37,10 @@ def async_add_appliance_entities(
     """Create a platform's entities for every appliance now, and for any that joins the account later.
 
     Each appliance is offered to ``build`` once, when first seen, so an appliance that drops off
-    the account and returns keeps its existing entities.
+    the account and returns keeps its existing entities. Removing its device forgets it (see
+    ``FrigidaireCoordinator.async_forget_appliance``), so it gets new entities if it comes back.
     """
-    known: set[str] = set()
+    known = coordinator.async_track_known_appliances()
 
     @callback
     def add_new() -> None:
@@ -77,15 +78,32 @@ class Optimistic:
 
 
 class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
-    """An entity for one appliance, reading its latest snapshot from the coordinator."""
+    """An entity for one appliance, reading its latest snapshot from the coordinator.
 
-    def __init__(self, coordinator: FrigidaireCoordinator, appliance: Appliance, *, unique_id: str, name: str) -> None:
+    Names follow the device: ``translation_key`` names the entity in ``translations/en.json``'s
+    ``entity`` section, and Home Assistant puts the device name in front of it. Without one, the
+    entity is the appliance's main entity and takes the device name alone.
+    """
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: FrigidaireCoordinator,
+        appliance: Appliance,
+        *,
+        unique_id: str,
+        translation_key: str | None = None,
+    ) -> None:
         super().__init__(coordinator)
         self.appliance_id = appliance.appliance_id
         self._appliance = appliance
         self._attr_unique_id = unique_id
         self._optimistic = Optimistic()
-        self._attr_name = name
+        if translation_key is None:
+            self._attr_name = None
+        else:
+            self._attr_translation_key = translation_key
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, appliance.appliance_id)},
             name=appliance.nickname,
@@ -120,7 +138,8 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
         its current state raises a translated error the user sees; ``rejected`` names its message
         in ``translations/en.json``'s ``exceptions``. The appliance is still refreshed then, since
         the earlier steps of a sequence (such as the mode change before a humidity target) may
-        have been applied.
+        have been applied. A command that does not reach the appliance raises a translated
+        ``HomeAssistantError``; rejected credentials also start reauth.
         """
         try:
             await command
@@ -130,6 +149,19 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
                 translation_domain=DOMAIN,
                 translation_key=rejected,
                 translation_placeholders={"device_name": self.appliance.nickname},
+            ) from err
+        except AuthenticationError as err:
+            self.coordinator.async_start_reauth()
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_auth_failed",
+                translation_placeholders={"device_name": self.appliance.nickname},
+            ) from err
+        except FrigidaireException as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="command_failed",
+                translation_placeholders={"device_name": self.appliance.nickname, "error": str(err)},
             ) from err
         for key, value in optimistic.items():
             self._optimistic.set(key, value)

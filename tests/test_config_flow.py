@@ -5,6 +5,7 @@ The setup and reauth tests are written once and run for each sign-in method.
 
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import frigidaire
 import pytest
@@ -291,3 +292,37 @@ def test_each_method_has_its_menu_label_form_and_reauth_fields(auth_method) -> N
         assert config["abort"][reason]
     for error in ("cannot_connect", "invalid_auth", "no_appliances", "unknown"):
         assert config["error"][error]
+
+
+@every_method
+async def test_user_flow_unexpected_error_shows_unknown(hass: HomeAssistant, frigidaire_stub, method, tmp_path) -> None:
+    hass.config.config_dir = str(tmp_path)
+    frigidaire_stub([LEGACY_AC])
+
+    with patch.object(METHODS[method.name], "async_validate", side_effect=RuntimeError("bug")):
+        result = await submit_setup(hass, method)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "unknown"}
+
+
+@every_method
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [(frigidaire.FrigidaireException("Request failed", status_code=503), "cannot_connect"), (RuntimeError, "unknown")],
+)
+async def test_reauth_failures_show_an_error_and_keep_the_entry(
+    hass: HomeAssistant, setup_entry, poll, method, error, expected
+) -> None:
+    entry, stub = await setup_entry([LEGACY_AC])
+    flow = await start_reauth(hass, stub, poll, method)
+    if isinstance(error, frigidaire.FrigidaireException):
+        stub.error = error
+        result = await hass.config_entries.flow.async_configure(flow["flow_id"], dict(method.reauth_input))
+    else:
+        with patch.object(METHODS[method.name], "async_validate", side_effect=error):
+            result = await hass.config_entries.flow.async_configure(flow["flow_id"], dict(method.reauth_input))
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": expected}
+    assert entry.data == method.entry_data

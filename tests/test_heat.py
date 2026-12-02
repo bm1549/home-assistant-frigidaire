@@ -8,6 +8,7 @@ import pytest
 from frigidaire.testing import DEHUMIDIFIER, LEGACY_AC, TELICA_AC, with_reported
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import entity_registry as er
 from probatio import to_field_list
@@ -339,7 +340,7 @@ async def test_failed_heat_command_is_not_optimistically_accepted(
             "execute_action",
             side_effect=[None] * (failure_step - 1) + [frigidaire.FrigidaireException("command failed")],
         ) as execute,
-        pytest.raises(frigidaire.FrigidaireException, match="command failed"),
+        pytest.raises(HomeAssistantError, match="command failed"),
     ):
         await entity.async_set_hvac_mode(HVACMode.HEAT)
     assert execute.call_count == failure_step

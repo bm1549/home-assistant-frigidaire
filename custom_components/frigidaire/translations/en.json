@@ -26,6 +26,10 @@
                 "data": {
                     "password": "Password",
                     "username": "Username"
+                },
+                "data_description": {
+                    "username": "The email address you sign in to the Frigidaire app with.",
+                    "password": "The password you sign in to the Frigidaire app with."
                 }
             },
             "api_key": {
@@ -58,6 +62,9 @@
                     "compressor_off_delay": "Compressor off delay (seconds)"
                 },
                 "data_description": {
+                    "clean_air_mode": "Adds a switch for the ionizer (clean air mode). Only for appliances that have one.",
+                    "display_light": "Adds a switch for the light of the appliance's display panel.",
+                    "ui_lock": "Adds a switch that locks the buttons on the appliance (child lock).",
                     "check_filter": "Problem sensor that turns on when the filter state is CLEAN, CHANGE, or BUY. Use it to trigger filter-maintenance notifications.",
                     "bucket_status": "Shows Full when the water bucket needs emptying and Empty otherwise. Dehumidifiers only — models that report no bucket signal show as unavailable.",
                     "filter_runtime": "Cumulative air-filter runtime reported by the appliance in native seconds. Home Assistant converts it to the configured display unit.",
@@ -75,6 +82,12 @@
                     "api_key": "API key",
                     "access_token": "Access token",
                     "refresh_token": "Refresh token"
+                },
+                "data_description": {
+                    "password": "For an email and password entry: the current password of the Frigidaire account.",
+                    "api_key": "For an API key entry: a new API key from the Electrolux developer portal.",
+                    "access_token": "For an API key entry: the access token generated with that API key.",
+                    "refresh_token": "For an API key entry: the refresh token generated with that access token. It works only once."
                 }
             }
         }
@@ -97,6 +110,9 @@
                     "compressor_off_delay": "Compressor off delay (seconds)"
                 },
                 "data_description": {
+                    "clean_air_mode": "Adds a switch for the ionizer (clean air mode). Only for appliances that have one.",
+                    "display_light": "Adds a switch for the light of the appliance's display panel.",
+                    "ui_lock": "Adds a switch that locks the buttons on the appliance (child lock).",
                     "check_filter": "Problem sensor that turns on when the filter state is CLEAN, CHANGE, or BUY. Use it to trigger filter-maintenance notifications.",
                     "bucket_status": "Shows Full when the water bucket needs emptying and Empty otherwise. Dehumidifiers only — models that report no bucket signal show as unavailable.",
                     "filter_runtime": "Cumulative air-filter runtime reported by the appliance in native seconds. Home Assistant converts it to the configured display unit.",
@@ -112,19 +128,119 @@
     "entity": {
         "binary_sensor": {
             "bucket_status": {
+                "name": "Bucket Status",
                 "state": {
                     "off": "Empty",
                     "on": "Full"
                 }
+            },
+            "check_filter": {
+                "name": "Check Filter"
+            },
+            "compressor": {
+                "name": "Compressor Estimate"
+            },
+            "compressor_state": {
+                "name": "Compressor"
+            },
+            "condensate_pump": {
+                "name": "Condensate Pump"
+            },
+            "connectivity": {
+                "name": "Connectivity"
+            },
+            "hepa_filter": {
+                "name": "HEPA Filter Inserted"
+            }
+        },
+        "number": {
+            "timer_off": {
+                "name": "Off Timer"
+            },
+            "timer_on": {
+                "name": "On Timer"
+            }
+        },
+        "sensor": {
+            "compressor_runtime": {
+                "name": "Compressor Runtime"
+            },
+            "filter_runtime": {
+                "name": "Filter Runtime"
+            },
+            "humidity": {
+                "name": "Humidity"
+            },
+            "pm25": {
+                "name": "PM2.5"
+            },
+            "temperature": {
+                "name": "Temperature"
+            },
+            "total_runtime": {
+                "name": "Total Runtime"
+            },
+            "wifi_signal": {
+                "name": "Wi-Fi Signal"
+            }
+        },
+        "switch": {
+            "clean_air_mode": {
+                "name": "Ionizer"
+            },
+            "display_light": {
+                "name": "Display Light"
+            },
+            "ui_lock": {
+                "name": "Child Lock"
             }
         }
     },
     "exceptions": {
+        "auth_failed": {
+            "message": "Frigidaire rejected the saved sign-in details: {error}"
+        },
+        "auth_method_unavailable": {
+            "message": "The sign-in method '{method}' is not available; delete this entry and add it again, with an API key from the Electrolux developer portal"
+        },
+        "command_auth_failed": {
+            "message": "Frigidaire rejected the sign-in details while sending a command to {device_name}. Re-authenticate the integration and try again."
+        },
+        "command_failed": {
+            "message": "The command did not reach {device_name}: {error}"
+        },
         "command_rejected": {
             "message": "{device_name} refused the command in its current state."
         },
+        "communication_error": {
+            "message": "Error communicating with Frigidaire{context}: {error}"
+        },
         "humidity_rejected": {
             "message": "{device_name} accepts a target humidity only in Dry or Continuous mode."
+        },
+        "rate_limited": {
+            "message": "Rate limited by Frigidaire{context}; will retry automatically"
+        }
+    },
+    "services": {
+        "set_fan_mode": {
+            "name": "Set fan mode",
+            "description": "Sets the fan speed of a Frigidaire dehumidifier.",
+            "fields": {
+                "fan_mode": {
+                    "name": "Fan mode",
+                    "description": "The fan speed to set."
+                }
+            }
+        }
+    },
+    "selector": {
+        "fan_mode": {
+            "options": {
+                "low": "Low",
+                "medium": "Medium",
+                "high": "High"
+            }
         }
     }
 }

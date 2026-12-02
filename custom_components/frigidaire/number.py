@@ -12,6 +12,8 @@ from frigidaire import Appliance, ApplianceState, Destination
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
 
+PARALLEL_UPDATES = 0  # see humidifier.py
+
 STEP_SECONDS = 1800  # the appliance snaps timers to 30 minutes
 MAX_SECONDS = 86400  # 24 hours
 
@@ -44,7 +46,7 @@ class FrigidaireTimerNumber(FrigidaireEntity, NumberEntity):
             coordinator,
             appliance,
             unique_id=f"{appliance.appliance_id}_timer_{timer_type}",
-            name="On Timer" if timer_type == "on" else "Off Timer",
+            translation_key=f"timer_{timer_type}",
         )
         self._is_on_timer = timer_type == "on"
 
