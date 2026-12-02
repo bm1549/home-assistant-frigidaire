@@ -15,10 +15,12 @@ from homeassistant.components.humidifier.const import (
     HumidifierEntityFeature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode
 
+from .const import DOMAIN
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
 
@@ -148,6 +150,11 @@ class FrigidaireDehumidifier(FrigidaireEntity, HumidifierEntity):
         await self.async_command(self.client.set_fan_speed(self.appliance, HA_TO_FRIGIDAIRE_FAN_MODE[fan_mode]))
 
     async def async_set_mode(self, mode: str) -> None:
+        # Core's humidifier.set_mode accepts any string, so an unknown mode is refused here.
         if (frigidaire_mode := HA_TO_FRIGIDAIRE_MODE.get(mode)) is None:
-            return
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_mode",
+                translation_placeholders={"mode": mode, "modes": ", ".join(self._attr_available_modes)},
+            )
         await self.async_command(self.client.set_mode(self.appliance, frigidaire_mode))

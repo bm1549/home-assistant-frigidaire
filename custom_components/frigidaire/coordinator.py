@@ -126,6 +126,7 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         self._rate_limit_errors: tuple[type[FrigidaireException], ...] = method.RATE_LIMIT_ERRORS
         self._failures = 0
         self._known_appliances: list[set[str]] = []  # one set per platform
+        self._missing: dict[str, str] = {}  # appliances left out of the last fetch: id -> nickname
         self._quota_hold = False  # a quota error is being waited out
         # The live update stream, when the backend has one.
         self.stream_connected = False
@@ -195,15 +196,17 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         self._failures = 0
 
         data = {appliance.appliance_id: self._ingest(appliance) for appliance in appliances}
+        # Logged once when an appliance drops out, and once when it is back. Not "no longer on the
+        # account": a backend may skip an appliance it could not read this time.
         for appliance_id in set(self.data or {}) - set(data):
-            previous = self.data[appliance_id]
-            # Not "no longer on the account": a backend may skip an appliance it could not read
-            # this time, and it comes back on a later fetch.
-            _LOGGER.warning(
+            self._missing[appliance_id] = self.data[appliance_id].nickname
+            _LOGGER.info(
                 "%s (%s) was not in the latest fetch; its entities are unavailable until it is back",
-                previous.nickname,
+                self._missing[appliance_id],
                 appliance_id,
             )
+        for appliance_id in self._missing.keys() & data.keys():
+            _LOGGER.info("%s (%s) is back", self._missing.pop(appliance_id), appliance_id)
         return data
 
     def _backoff(self) -> timedelta:
@@ -269,12 +272,16 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
             reason = "the stream ended"
         self._stream_failures += 1
         delay = min(STREAM_RETRY * 2 ** min(self._stream_failures - 1, 20), MAX_BACKOFF)
-        _LOGGER.warning("Live updates stopped (%s); retrying in %s", reason, delay)
+        # Once per outage; the retries after it go to the debug log, and the recovery is logged too.
+        log = _LOGGER.info if self._stream_failures == 1 else _LOGGER.debug
+        log("Live updates stopped (%s); retrying in %s", reason, delay)
         self._cancel_stream_retry = async_call_later(self.hass, delay, self._async_start_stream)
 
     @callback
     def _handle_stream_connect(self) -> None:
         self.stream_connected = True
+        if self._stream_failures:
+            _LOGGER.info("Live updates resumed")
         self._stream_failures = 0
         if self._stream_has_connected and not self._quota_hold and self._cancel_reconnect_resync_hold is None:
             # Whatever changed while the stream was down was never pushed; one full fetch catches up.
