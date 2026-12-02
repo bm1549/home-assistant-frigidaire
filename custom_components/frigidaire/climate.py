@@ -61,12 +61,14 @@ FRIGIDAIRE_TO_HA_MODE = {
     Mode.FAN: HVACMode.FAN_ONLY,
     Mode.ECO: HVACMode.AUTO,
     Mode.AUTO: HVACMode.AUTO,
+    Mode.SMART: HVACMode.AUTO,
     Mode.DRY: HVACMode.DRY,
 }
 
-# An air conditioner's "auto" is its energy-saving ECO mode (the library also guards this).
+# The library sends an air conditioner's AUTO as ECO, or as SMART on a unit whose capabilities
+# list SMART and not ECO (a Telica portable AC).
 HA_TO_FRIGIDAIRE_HVAC_MODE = {
-    HVACMode.AUTO: Mode.ECO,
+    HVACMode.AUTO: Mode.AUTO,
     HVACMode.FAN_ONLY: Mode.FAN,
     HVACMode.COOL: Mode.COOL,
     HVACMode.HEAT: Mode.HEAT,

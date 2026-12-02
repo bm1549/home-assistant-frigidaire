@@ -19,7 +19,7 @@ This integration needs Frigidaire's cloud and has no local-network mode. For loc
 
 ### Air Conditioner
 
-- HVAC modes: Cool, Auto (Eco), Fan Only, Dry, Off
+- HVAC modes: Cool, Auto (Eco, or Smart on models that list Smart and not Eco, such as Telica portable ACs), Fan Only, Dry, Off
 - Fan speed: Auto, Low, Medium, High, plus Quiet on models that list it (such as Telica portable ACs) or have been set to it from the Frigidaire app
 - Target temperature control (°F and °C)
 - Preset modes: Sleep

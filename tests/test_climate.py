@@ -225,3 +225,35 @@ async def test_quiet_is_refused_where_it_is_not_offered(hass: HomeAssistant, set
     await settle()
 
     assert stub.commands == []
+
+
+# Telica SMART: the library sends HVAC auto as SMART where the capabilities list SMART and not ECO.
+
+
+async def test_auto_is_sent_as_eco_to_an_ac_without_smart(hass: HomeAssistant, setup_entry, settle) -> None:
+    _entry, stub = await setup_entry([LEGACY_AC])
+
+    await set_hvac_mode(hass, climate_id(hass), "auto", settle)
+
+    assert stub.commands == [("executeCommand", frigidaire.Power.ON), ("mode", frigidaire.Mode.ECO)]
+
+
+async def test_auto_is_sent_as_smart_to_an_ac_that_lists_smart_and_not_eco(
+    hass: HomeAssistant, setup_entry, settle
+) -> None:
+    _entry, stub = await setup_entry([with_capabilities(TELICA_AC, TELICA_CAPABILITIES)])
+    entity_id = telica_id(hass)
+
+    await set_hvac_mode(hass, entity_id, "auto", settle)
+
+    assert stub.commands == [("executeCommand", frigidaire.Power.ON), ("mode", frigidaire.Mode.SMART)]
+    assert hass.states.get(entity_id).state == "auto"
+
+
+async def test_a_unit_in_smart_reports_auto(hass: HomeAssistant, setup_entry, caplog: pytest.LogCaptureFixture) -> None:
+    await setup_entry([with_reported(TELICA_AC, mode="smart", modeState="cool")])
+
+    state = hass.states.get(telica_id(hass))
+    assert state.state == "auto"
+    assert state.attributes["hvac_action"] == "cooling"
+    assert "Unsupported HVAC mode" not in caplog.text
