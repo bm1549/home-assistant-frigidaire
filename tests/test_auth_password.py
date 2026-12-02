@@ -52,7 +52,7 @@ def test_menu_option_reads_email_and_password() -> None:
     # method means deleting the entry and adding it again.
     description = config["step"]["reauth_confirm"]["description"]
     assert description.startswith("Frigidaire no longer accepts the saved sign-in details for {username}.")
-    assert "the password, or for an API key entry" in description
+    assert "Enter the password, or for an API key entry" in description
     assert "To switch between email and password and an API key, delete this entry and add it again" in description
     assert config["step"]["reauth_confirm"]["data"]["password"] == "Password"
 

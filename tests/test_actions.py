@@ -65,6 +65,22 @@ async def test_rejected_credentials_on_a_command_raise_and_start_reauth(
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
 
 
+async def test_an_unknown_dehumidifier_mode_is_refused(hass: HomeAssistant, setup_entry) -> None:
+    _entry, stub = await setup_entry([DEHUMIDIFIER])
+
+    with pytest.raises(ServiceValidationError) as raised:
+        await hass.services.async_call(
+            "humidifier",
+            "set_mode",
+            {"entity_id": entity_id(hass, "humidifier", "DH-1"), "mode": "turbo"},
+            blocking=True,
+        )
+
+    assert raised.value.translation_key == "invalid_mode"
+    assert str(raised.value).startswith("turbo is not a dehumidifier mode. Use one of: ")
+    assert stub.commands == []
+
+
 # --- the set_fan_mode action ---
 
 

@@ -12,14 +12,20 @@ import json
 import re
 from pathlib import Path
 
+import frigidaire
 import pytest
 import yaml
 from frigidaire.testing import DEHUMIDIFIER, LEGACY_AC, TELICA_AC
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.frigidaire.auth import METHODS
+from custom_components.frigidaire.binary_sensor import BINARY_SENSOR_DESCRIPTIONS
+from custom_components.frigidaire.config_flow import _device_schema
 from custom_components.frigidaire.const import PLATFORMS
 from custom_components.frigidaire.coordinator import ERROR_MESSAGES
+from custom_components.frigidaire.sensor import SENSOR_DESCRIPTIONS
+from custom_components.frigidaire.switch import SWITCH_DESCRIPTIONS
 
 INTEGRATION = Path(__file__).resolve().parent.parent / "custom_components" / "frigidaire"
 STRINGS = json.loads((INTEGRATION / "translations" / "en.json").read_text())
@@ -124,15 +130,43 @@ def test_every_platform_sets_parallel_updates(platform: str) -> None:
     assert isinstance(getattr(module, "PARALLEL_UPDATES", None), int)
 
 
-def flow_steps() -> list[tuple[str, dict]]:
-    steps = [(f"config.{name}", step) for name, step in STRINGS["config"]["step"].items()]
-    steps += [(f"options.{name}", step) for name, step in STRINGS["options"]["step"].items()]
-    return [(name, step) for name, step in steps if step.get("data")]
+def schema_keys(schema) -> set[str]:
+    return {str(key) for key in schema.schema}
 
 
-@pytest.mark.parametrize(("name", "step"), flow_steps(), ids=[name for name, _ in flow_steps()])
-def test_every_flow_field_has_a_description(name: str, step: dict) -> None:
-    assert set(step.get("data_description", {})) == set(step["data"])
+def flow_fields() -> list[tuple[str, dict, set[str]]]:
+    """Each form step's strings, with the fields its real schema has."""
+    config = STRINGS["config"]["step"]
+    ac = type("Appliance", (), {"destination": frigidaire.Destination.AIR_CONDITIONER})()
+    device = schema_keys(_device_schema({}, ac))
+    steps = [
+        ("config.device", config["device"], device),
+        ("options.device", STRINGS["options"]["step"]["device"], device),
+        ("config.reauth_confirm", config["reauth_confirm"], set()),
+    ]
+    for name, method in METHODS.items():
+        steps.append((f"config.{name}", config[name], schema_keys(method.SCHEMA)))
+        steps[2][2].update(schema_keys(method.REAUTH_SCHEMA))
+    return steps
+
+
+@pytest.mark.parametrize(("name", "step", "fields"), flow_fields(), ids=[name for name, *_ in flow_fields()])
+def test_every_flow_field_has_a_label_and_a_description(name: str, step: dict, fields: set[str]) -> None:
+    assert set(step["data"]) == fields
+    assert set(step["data_description"]) == fields
+
+
+def test_every_entity_description_has_a_translated_name() -> None:
+    keys = {
+        "binary_sensor": {description.key for description in BINARY_SENSOR_DESCRIPTIONS},
+        "sensor": {description.key for description in SENSOR_DESCRIPTIONS},
+        "switch": {description.key for description in SWITCH_DESCRIPTIONS},
+        "number": {"timer_on", "timer_off"},
+    }
+    for domain, domain_keys in keys.items():
+        assert domain_keys == set(STRINGS["entity"][domain]), domain
+        for key in domain_keys:
+            assert STRINGS["entity"][domain][key]["name"], f"{domain}.{key}"
 
 
 async def test_every_entity_has_a_translated_name_or_is_the_main_entity(hass: HomeAssistant, setup_entry) -> None:
@@ -173,8 +207,8 @@ def test_every_icon_belongs_to_a_translated_entity_or_action() -> None:
 
 
 def test_no_entity_sets_its_icon_in_code() -> None:
-    for module in INTEGRATION.glob("*.py"):
-        assert "_attr_icon" not in module.read_text(), module.name
+    for module in INTEGRATION.rglob("*.py"):
+        assert not re.search(r"_attr_icon\b|\bicon\s*=|def icon\(", module.read_text()), module.name
 
 
 def test_every_action_and_field_is_translated() -> None:
@@ -192,10 +226,10 @@ def test_every_raised_exception_has_a_message() -> None:
     used = set(ERROR_MESSAGES)
     for module in INTEGRATION.rglob("*.py"):
         used |= set(re.findall(r'translation_key="([a-z_]+)"', module.read_text()))
-        used |= set(re.findall(r'rejected="([a-z_]+)"', module.read_text()))
-    # Keys of entity names live in the entity section; only exception keys are checked here.
-    entity_keys = {key for keys in STRINGS["entity"].values() for key in keys}
-    assert used - entity_keys <= set(STRINGS["exceptions"])
+        used |= set(re.findall(r'rejected(?:: str)?\s*=\s*"([a-z_]+)"', module.read_text()))
+    # Entity names pass their key as a variable, so every literal key here is an exception's.
+    assert used <= set(STRINGS["exceptions"])
+    assert {"command_rejected", "humidity_rejected", "invalid_mode"} <= used
 
 
 def test_log_messages_match_the_translated_ones() -> None:

@@ -145,6 +145,7 @@ async def test_a_stream_that_gives_up_is_restarted_later(
 
     assert stub.listening
     assert entry.runtime_data.stream_connected
+    assert "Live updates resumed" in caplog.text
 
 
 async def test_unloading_cancels_a_pending_stream_restart(

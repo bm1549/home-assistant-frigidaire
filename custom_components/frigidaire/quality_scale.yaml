@@ -47,8 +47,9 @@ rules:
   discovery:
     status: exempt
     comment: >-
-      A cloud account integration: appliances are reached through the Frigidaire (Electrolux)
-      cloud, and nothing on the local network identifies them or the account.
+      Setup is a sign-in to a cloud account, and the appliances have no local API. They do join
+      the Wi-Fi, but no DHCP, mDNS or SSDP signature for them is known, and a match would still
+      only open the sign-in form.
   discovery-update-info:
     status: exempt
     comment: The integration does not use discovery, and talks to the cloud, not to a network address.
@@ -74,9 +75,10 @@ rules:
   repair-issues:
     status: exempt
     comment: >-
-      Nothing needs a repair issue: rejected credentials start reauthentication, rate limits and
-      outages recover by themselves, and an entry whose sign-in method is gone fails setup with a
-      message that says what to do.
+      No problem here needs the user to act outside a flow: rejected credentials start
+      reauthentication, and rate limits and outages recover by themselves. An entry whose sign-in
+      method no longer exists fails setup with a message saying what to do; no release has removed
+      a method yet.
   stale-devices:
     status: done
     comment: >-

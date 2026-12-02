@@ -68,7 +68,7 @@
                     "check_filter": "Adds a problem sensor that turns on when the filter needs cleaning or replacing.",
                     "bucket_status": "Adds a sensor that shows Full when the water bucket needs emptying. Dehumidifiers only.",
                     "filter_runtime": "Adds a sensor for how long the air filter has run.",
-                    "heat_supported": "Adds Heat to the modes. Turn on only if this appliance can heat; it is not detected.",
+                    "heat_supported": "Adds Heat to the modes. Home Assistant does not detect heating, so turn this on only if the appliance can heat.",
                     "compressor": "Adds a sensor that estimates from temperatures whether the compressor runs, for appliances that do not report it. Also used for the current action.",
                     "cool_hysteresis": "Degrees around the target temperature the estimate ignores. 0 turns this off.",
                     "compressor_off_delay": "How long the room must stay below the target before the estimate shows idle."
@@ -76,7 +76,7 @@
             },
             "reauth_confirm": {
                 "title": "Re-authenticate Frigidaire",
-                "description": "Frigidaire no longer accepts the saved sign-in details for {username}. Enter the password, or for an API key entry, new values from the Electrolux developer portal. The sign-in method cannot be changed here.",
+                "description": "Frigidaire no longer accepts the saved sign-in details for {username}. Enter the password, or for an API key entry, new values from the Electrolux developer portal.\n\nThe sign-in method cannot be changed here. To switch between email and password and an API key, delete this entry and add it again.",
                 "data": {
                     "password": "Password",
                     "api_key": "API key",
@@ -116,7 +116,7 @@
                     "check_filter": "Adds a problem sensor that turns on when the filter needs cleaning or replacing.",
                     "bucket_status": "Adds a sensor that shows Full when the water bucket needs emptying. Dehumidifiers only.",
                     "filter_runtime": "Adds a sensor for how long the air filter has run.",
-                    "heat_supported": "Adds Heat to the modes. Turn on only if this appliance can heat; it is not detected.",
+                    "heat_supported": "Adds Heat to the modes. Home Assistant does not detect heating, so turn this on only if the appliance can heat.",
                     "compressor": "Adds a sensor that estimates from temperatures whether the compressor runs, for appliances that do not report it. Also used for the current action.",
                     "cool_hysteresis": "Degrees around the target temperature the estimate ignores. 0 turns this off.",
                     "compressor_off_delay": "How long the room must stay below the target before the estimate shows idle."
