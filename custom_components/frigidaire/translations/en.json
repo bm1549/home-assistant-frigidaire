@@ -201,7 +201,7 @@
             "message": "Frigidaire rejected the saved sign-in details: {error}"
         },
         "auth_method_unavailable": {
-            "message": "The sign-in method '{method}' is not available; delete this entry and add it again, with an API key from the Electrolux developer portal"
+            "message": "The sign-in method {method} is not available; delete this entry and add it again, with an API key from the Electrolux developer portal"
         },
         "command_auth_failed": {
             "message": "Frigidaire rejected the sign-in details while sending a command to {device_name}. Re-authenticate the integration and try again."

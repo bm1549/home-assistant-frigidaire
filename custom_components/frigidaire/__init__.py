@@ -38,7 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: FrigidaireConfigEntry) -
         raise ConfigEntryError(
             translation_domain=DOMAIN,
             translation_key="auth_method_unavailable",
-            translation_placeholders={"method": str(method)},
+            translation_placeholders={"method": repr(method)},
         )
 
     client: frigidaire.AsyncFrigidaire | None = None
