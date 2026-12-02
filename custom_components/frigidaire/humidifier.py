@@ -6,7 +6,6 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
-import voluptuous as vol
 from homeassistant.components.humidifier import HumidifierAction, HumidifierDeviceClass, HumidifierEntity
 from homeassistant.components.humidifier.const import (
     MODE_AUTO,
@@ -16,14 +15,18 @@ from homeassistant.components.humidifier.const import (
     HumidifierEntityFeature,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers import entity_platform
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode
 
+from .const import DOMAIN
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
+
+# No limit, as before this was set explicitly: the coordinator does all the fetching, and the
+# library serialises re-authentication per account, so commands to several appliances can run at once.
+PARALLEL_UPDATES = 0
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,10 +38,7 @@ FAN_HIGH = "high"
 async def async_setup_entry(
     hass: HomeAssistant, entry: FrigidaireConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    """Set up frigidaire from a config entry."""
-    platform = entity_platform.async_get_current_platform()
-    platform.async_register_entity_service("set_fan_mode", {vol.Required("fan_mode"): cv.string}, "async_set_fan_mode")
-
+    """Set up frigidaire from a config entry. The set_fan_mode action is registered in services.py."""
     async_add_appliance_entities(
         entry.runtime_data,
         async_add_entities,
@@ -83,7 +83,7 @@ class FrigidaireDehumidifier(FrigidaireEntity, HumidifierEntity):
     _attr_supported_features = HumidifierEntityFeature.MODES
 
     def __init__(self, coordinator: FrigidaireCoordinator, appliance) -> None:
-        super().__init__(coordinator, appliance, unique_id=appliance.appliance_id, name=appliance.nickname)
+        super().__init__(coordinator, appliance, unique_id=appliance.appliance_id)
 
     @property
     def available(self) -> bool:
@@ -146,11 +146,15 @@ class FrigidaireDehumidifier(FrigidaireEntity, HumidifierEntity):
         await self.async_command(self.client.set_humidity(self.appliance, humidity), rejected="humidity_rejected")
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
-        if (fan_speed := HA_TO_FRIGIDAIRE_FAN_MODE.get(fan_mode)) is None:
-            return
-        await self.async_command(self.client.set_fan_speed(self.appliance, fan_speed))
+        """The set_fan_mode action; its schema only lets the known speeds through."""
+        await self.async_command(self.client.set_fan_speed(self.appliance, HA_TO_FRIGIDAIRE_FAN_MODE[fan_mode]))
 
     async def async_set_mode(self, mode: str) -> None:
+        # Core's humidifier.set_mode accepts any string, so an unknown mode is refused here.
         if (frigidaire_mode := HA_TO_FRIGIDAIRE_MODE.get(mode)) is None:
-            return
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="invalid_mode",
+                translation_placeholders={"mode": mode, "modes": ", ".join(self._attr_available_modes)},
+            )
         await self.async_command(self.client.set_mode(self.appliance, frigidaire_mode))

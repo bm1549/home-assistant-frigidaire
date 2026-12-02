@@ -338,3 +338,10 @@ async def test_an_authentication_error_at_setup_starts_reauth(
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert len(reauth_flows(hass)) == 1
+
+
+async def test_a_backend_that_cannot_start_is_cannot_connect(hass: HomeAssistant, frigidaire_stub) -> None:
+    frigidaire_stub([LEGACY_AC])
+    with patch.object(api_key, "build_backend", side_effect=frigidaire.FrigidaireException("no network")):
+        with pytest.raises(CannotConnect):
+            await api_key.async_validate(hass, dict(TYPED))

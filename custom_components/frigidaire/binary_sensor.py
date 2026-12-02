@@ -17,24 +17,22 @@ from .const import CONF_BUCKET_STATUS_SENSOR, CONF_CHECK_FILTER_SENSOR, CONF_COM
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
 
+PARALLEL_UPDATES = 0  # read-only; the coordinator fetches for every entity
+
 
 @dataclass(frozen=True, kw_only=True)
 class BinarySensorDescription:
     """A binary sensor derived from the appliance snapshot (and, for the estimate, the coordinator).
 
     Sensors without an ``option`` are created only when the appliance reports the value.
-    Opt-in sensors are created when their option is on and go unavailable while the value
-    is unknown, so models that never report it show that rather than a misleading "off".
+    Opt-in sensors are created when their option is on and show unknown while the value is
+    missing, so models that never report it show that rather than a misleading "off".
     """
 
-    key: str
-    name: str
+    key: str  # also the translation key of its name, states and icon
     is_on: Callable[[FrigidaireCoordinator, Appliance], bool | None]
     device_class: BinarySensorDeviceClass | None = None
     entity_category: EntityCategory | None = EntityCategory.DIAGNOSTIC
-    icon: str | None = None
-    translation_key: str | None = None
-    icon_fn: Callable[[bool | None], str | None] | None = None
     attributes_fn: Callable[[Appliance], Mapping[str, Any] | None] | None = None
     destination: Destination | None = None
     option: str | None = None
@@ -46,11 +44,9 @@ def _filter_state(appliance: Appliance) -> Mapping[str, Any] | None:
 
 
 BINARY_SENSOR_DESCRIPTIONS = (
-    # Distinguishes a genuinely offline appliance from stale values: a disconnected
-    # appliance keeps serving its last-known state, so every other entity looks healthy.
+    # Stays available while the appliance is disconnected, when every other entity is not.
     BinarySensorDescription(
         key="connectivity",
-        name="Connectivity",
         is_on=lambda _coordinator, appliance: appliance.is_connected,
         device_class=BinarySensorDeviceClass.CONNECTIVITY,
         attributes_fn=lambda appliance: (
@@ -60,45 +56,35 @@ BINARY_SENSOR_DESCRIPTIONS = (
     # Real telemetry some dehumidifiers report (Husky/Eagle). Created only when present.
     BinarySensorDescription(
         key="compressor_state",
-        name="Compressor",
         is_on=lambda _coordinator, appliance: appliance.compressor_running,
         device_class=BinarySensorDeviceClass.RUNNING,
         entity_category=None,
     ),
     BinarySensorDescription(
         key="condensate_pump",
-        name="Condensate Pump",
         is_on=lambda _coordinator, appliance: appliance.condensate_pump_running,
         device_class=BinarySensorDeviceClass.RUNNING,
-        icon="mdi:pump",
     ),
     BinarySensorDescription(
         key="hepa_filter",
-        name="HEPA Filter Inserted",
         is_on=lambda _coordinator, appliance: appliance.hepa_filter_inserted,
-        icon="mdi:air-filter",
     ),
     BinarySensorDescription(
         key="check_filter",
-        name="Check Filter",
         is_on=lambda _coordinator, appliance: appliance.filter_needs_attention,
         device_class=BinarySensorDeviceClass.PROBLEM,
         attributes_fn=_filter_state,
         option=CONF_CHECK_FILTER_SENSOR,
     ),
-    # No device_class so the bucket_status translation renders Full/Empty.
+    # No device_class so its translation renders Full/Empty.
     BinarySensorDescription(
         key="bucket_status",
-        name="Bucket Status",
         is_on=lambda _coordinator, appliance: appliance.bucket_full,
-        translation_key="bucket_status",
-        icon_fn=lambda is_on: "mdi:water-alert" if is_on else "mdi:cup-water",
         destination=Destination.DEHUMIDIFIER,
         option=CONF_BUCKET_STATUS_SENSOR,
     ),
     BinarySensorDescription(
         key="compressor",
-        name="Compressor Estimate",
         is_on=lambda coordinator, appliance: coordinator.compressor_estimate(appliance.appliance_id),
         device_class=BinarySensorDeviceClass.RUNNING,
         destination=Destination.AIR_CONDITIONER,
@@ -143,26 +129,19 @@ class FrigidaireBinarySensor(FrigidaireEntity, BinarySensorEntity):
         self, coordinator: FrigidaireCoordinator, appliance: Appliance, description: BinarySensorDescription
     ) -> None:
         super().__init__(
-            coordinator, appliance, unique_id=f"{appliance.appliance_id}_{description.key}", name=description.name
+            coordinator,
+            appliance,
+            unique_id=f"{appliance.appliance_id}_{description.key}",
+            translation_key=description.key,
         )
         self._description = description
+        self._available_when_disconnected = description.key == "connectivity"
         self._attr_device_class = description.device_class
         self._attr_entity_category = description.entity_category
-        self._attr_translation_key = description.translation_key
 
     @property
     def is_on(self) -> bool | None:
         return self._description.is_on(self.coordinator, self.appliance)
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.is_on is not None
-
-    @property
-    def icon(self) -> str | None:
-        if self._description.icon_fn is not None:
-            return self._description.icon_fn(self.is_on)
-        return self._description.icon
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

@@ -30,6 +30,8 @@ from .const import CONF_HEAT_SUPPORTED
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
 
+PARALLEL_UPDATES = 0  # see humidifier.py
+
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -115,7 +117,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
     _attr_target_temperature_step = 1
 
     def __init__(self, coordinator: FrigidaireCoordinator, appliance) -> None:
-        super().__init__(coordinator, appliance, unique_id=appliance.appliance_id, name=appliance.nickname)
+        super().__init__(coordinator, appliance, unique_id=appliance.appliance_id)
         # Explicit per-appliance opt-in, never inferred from the model name.
         options = coordinator.config_entry.options.get(self.appliance_id, {})
         self._heat_supported = options.get(CONF_HEAT_SUPPORTED, False) is True

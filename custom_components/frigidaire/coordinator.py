@@ -11,10 +11,11 @@ import logging
 import time
 from datetime import datetime, timedelta
 from types import ModuleType
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -36,6 +37,7 @@ from .const import (
     CONF_COOL_HYSTERESIS,
     DEFAULT_COMPRESSOR_OFF_DELAY,
     DEFAULT_COOL_HYSTERESIS,
+    DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,27 +57,60 @@ STREAM_RETRY = timedelta(seconds=60)
 type FrigidaireConfigEntry = ConfigEntry[FrigidaireCoordinator]
 
 
-def describe_error(err: FrigidaireException, rate_limit_errors: tuple[type[FrigidaireException], ...] = ()) -> str:
-    """A log line that says what the API returned. The library redacts response bodies from
-    exception messages, so without the structured fields a session cap looks like any failure.
-
-    ``rate_limit_errors`` is the sign-in method's ``RATE_LIMIT_ERRORS``: its own errors that, like
-    the shared ``QuotaExceededError``, mean "wait and retry"."""
+def _error_context(err: FrigidaireException) -> str:
     parts = []
     if err.status_code is not None:
         parts.append(f"status={err.status_code}")
     if err.error_code:
         parts.append(f"error={err.error_code}")
-    context = f" ({', '.join(parts)})" if parts else ""
+    return f" ({', '.join(parts)})" if parts else ""
+
+
+def error_translation(
+    err: FrigidaireException, rate_limit_errors: tuple[type[FrigidaireException], ...] = ()
+) -> tuple[str, dict[str, str]]:
+    """The ``exceptions`` translation key and placeholders that say what the API returned.
+
+    The library redacts response bodies from exception messages, so without the structured fields
+    a session cap looks like any failure. ``rate_limit_errors`` is the sign-in method's
+    ``RATE_LIMIT_ERRORS``: its own errors that, like the shared ``QuotaExceededError``, mean
+    "wait and retry".
+    """
+    context = _error_context(err)
     if isinstance(err, (QuotaExceededError, *rate_limit_errors)):
-        return f"Rate limited by Frigidaire{context}; will retry automatically"
-    return f"Error communicating with Frigidaire{context}: {err}"
+        return "rate_limited", {"context": context}
+    return "communication_error", {"context": context, "error": str(err)}
+
+
+def describe_error(err: FrigidaireException, rate_limit_errors: tuple[type[FrigidaireException], ...] = ()) -> str:
+    """The English message of ``error_translation``, for log lines."""
+    key, placeholders = error_translation(err, rate_limit_errors)
+    return ERROR_MESSAGES[key].format(**placeholders)
+
+
+# The English text of error_translation's keys; translations/en.json carries the same messages
+# (a test keeps them equal).
+ERROR_MESSAGES = {
+    "rate_limited": "Rate limited by Frigidaire{context}; will retry automatically",
+    "communication_error": "Error communicating with Frigidaire{context}: {error}",
+}
+
+
+def translated_error[E: HomeAssistantError](
+    exc_type: type[E],
+    err: FrigidaireException,
+    rate_limit_errors: tuple[type[FrigidaireException], ...] = (),
+    **kwargs: Any,
+) -> E:
+    """``exc_type`` carrying ``error_translation``'s message, for Home Assistant to show."""
+    key, placeholders = error_translation(err, rate_limit_errors)
+    return exc_type(translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders, **kwargs)
 
 
 def _coerce_float(value: object, default: float) -> float:
     try:
         return float(value)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return float(default)
 
 
@@ -90,6 +125,8 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         self._interval: timedelta = method.RESYNC_INTERVAL
         self._rate_limit_errors: tuple[type[FrigidaireException], ...] = method.RATE_LIMIT_ERRORS
         self._failures = 0
+        self._known_appliances: list[set[str]] = []  # one set per platform
+        self._missing: dict[str, str] = {}  # appliances left out of the last fetch: id -> nickname
         self._quota_hold = False  # a quota error is being waited out
         # The live update stream, when the backend has one.
         self.stream_connected = False
@@ -113,6 +150,24 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
     def describe_error(self, err: FrigidaireException) -> str:
         return describe_error(err, self._rate_limit_errors)
 
+    def translated_error[E: HomeAssistantError](self, exc_type: type[E], err: FrigidaireException, **kwargs: Any) -> E:
+        return translated_error(exc_type, err, self._rate_limit_errors, **kwargs)
+
+    # --- appliances that have entities ---
+
+    @callback
+    def async_track_known_appliances(self) -> set[str]:
+        """A set for one platform to record the appliances it has made entities for."""
+        known: set[str] = set()
+        self._known_appliances.append(known)
+        return known
+
+    @callback
+    def async_forget_appliance(self, appliance_id: str) -> None:
+        """Its device was removed, and its entities with it: make new ones if it comes back."""
+        for known in self._known_appliances:
+            known.discard(appliance_id)
+
     async def _async_update_data(self) -> dict[str, Appliance]:
         # A quota backoff stretches the interval (see below) until the next fetch is tried.
         self.update_interval = self._interval
@@ -120,7 +175,9 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         try:
             appliances = await self.client.get_appliances()
         except AuthenticationError as err:
-            raise ConfigEntryAuthFailed(str(err)) from err
+            raise ConfigEntryAuthFailed(
+                translation_domain=DOMAIN, translation_key="auth_failed", translation_placeholders={"error": str(err)}
+            ) from err
         except QuotaExceededError as err:
             self._failures += 1
             # The server's hint, but never sooner than a normal fetch; without one, the usual backoff.
@@ -132,22 +189,24 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
             # would cut the wait short; hold it at the server's hint until a fetch is tried again.
             self.update_interval = timedelta(seconds=wait)
             self._quota_hold = True
-            raise UpdateFailed(self.describe_error(err), retry_after=wait) from err
+            raise self.translated_error(UpdateFailed, err, retry_after=wait) from err
         except FrigidaireException as err:
             self._failures += 1
-            raise UpdateFailed(self.describe_error(err), retry_after=self._backoff().total_seconds()) from err
+            raise self.translated_error(UpdateFailed, err, retry_after=self._backoff().total_seconds()) from err
         self._failures = 0
 
         data = {appliance.appliance_id: self._ingest(appliance) for appliance in appliances}
+        # Logged once when an appliance drops out, and once when it is back. Not "no longer on the
+        # account": a backend may skip an appliance it could not read this time.
         for appliance_id in set(self.data or {}) - set(data):
-            previous = self.data[appliance_id]
-            # Not "no longer on the account": a backend may skip an appliance it could not read
-            # this time, and it comes back on a later fetch.
-            _LOGGER.warning(
+            self._missing[appliance_id] = self.data[appliance_id].nickname
+            _LOGGER.info(
                 "%s (%s) was not in the latest fetch; its entities are unavailable until it is back",
-                previous.nickname,
+                self._missing[appliance_id],
                 appliance_id,
             )
+        for appliance_id in self._missing.keys() & data.keys():
+            _LOGGER.info("%s (%s) is back", self._missing.pop(appliance_id), appliance_id)
         return data
 
     def _backoff(self) -> timedelta:
@@ -162,7 +221,7 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         try:
             fresh = await self.client.refresh(appliance)
         except AuthenticationError:
-            self._start_reauth()
+            self.async_start_reauth()
             return
         except FrigidaireException as err:
             _LOGGER.warning("Refreshing %s after a command failed: %s", appliance.nickname, self.describe_error(err))
@@ -174,7 +233,7 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         self.async_set_updated_data({**(self.data or {}), appliance.appliance_id: self._ingest(appliance)})
 
     @callback
-    def _start_reauth(self) -> None:
+    def async_start_reauth(self) -> None:
         assert self.config_entry is not None
         self.config_entry.async_start_reauth(self.hass)
 
@@ -205,7 +264,7 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
             await self.client.listen(self._publish, self._handle_stream_connect, self._handle_stream_disconnect)
         except AuthenticationError:
             _LOGGER.warning("Live updates stopped: the credentials were rejected")
-            self._start_reauth()
+            self.async_start_reauth()
             return
         except FrigidaireException as err:
             reason = self.describe_error(err)
@@ -213,12 +272,16 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
             reason = "the stream ended"
         self._stream_failures += 1
         delay = min(STREAM_RETRY * 2 ** min(self._stream_failures - 1, 20), MAX_BACKOFF)
-        _LOGGER.warning("Live updates stopped (%s); retrying in %s", reason, delay)
+        # Once per outage; the retries after it go to the debug log, and the recovery is logged too.
+        log = _LOGGER.info if self._stream_failures == 1 else _LOGGER.debug
+        log("Live updates stopped (%s); retrying in %s", reason, delay)
         self._cancel_stream_retry = async_call_later(self.hass, delay, self._async_start_stream)
 
     @callback
     def _handle_stream_connect(self) -> None:
         self.stream_connected = True
+        if self._stream_failures:
+            _LOGGER.info("Live updates resumed")
         self._stream_failures = 0
         if self._stream_has_connected and not self._quota_hold and self._cancel_reconnect_resync_hold is None:
             # Whatever changed while the stream was down was never pushed; one full fetch catches up.

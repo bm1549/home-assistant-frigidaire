@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - run: pip install ruff==0.6.9
+          python-version: "3.14"
+      - run: pip install ruff==0.17.6
       - run: ruff check .
       - run: ruff format --check .

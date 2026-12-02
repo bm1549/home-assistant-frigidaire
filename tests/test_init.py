@@ -228,8 +228,7 @@ async def test_unknown_sign_in_method_fails_setup(hass: HomeAssistant, frigidair
 
     assert entry.state is ConfigEntryState.SETUP_ERROR
     assert entry.reason == (
-        "The sign-in method 'carrier_pigeon' is not available; delete this entry and add it again, "
-        "with an API key from the Electrolux developer portal"
+        "The sign-in method 'carrier_pigeon' is no longer available. Delete this entry and add it again with an API key"
     )
     assert stub.connect_count == 0
 
@@ -267,3 +266,22 @@ async def test_removing_the_entry_calls_its_methods_cleanup(hass: HomeAssistant,
     remove.assert_awaited_once()
     assert remove.await_args.args[1].entry_id == entry.entry_id
     assert hass.config_entries.async_entries(DOMAIN) == []
+
+
+@every_method
+async def test_a_failed_first_fetch_retries_setup_with_the_reason_and_closes_the_client(
+    hass: HomeAssistant, frigidaire_stub, add_entry, method, tmp_path, settle
+) -> None:
+    hass.config.config_dir = str(tmp_path)
+    stub = frigidaire_stub([LEGACY_AC])
+    entry = add_entry(data=method.entry_data)
+
+    with patch.object(
+        stub, "fetch_records", side_effect=frigidaire.FrigidaireException("Request failed", status_code=500)
+    ):
+        assert not await hass.config_entries.async_setup(entry.entry_id)
+        await settle()
+
+    assert entry.state is ConfigEntryState.SETUP_RETRY
+    assert entry.reason == "Error communicating with Frigidaire (status=500): Request failed"
+    assert stub.closed

@@ -24,6 +24,8 @@ from .const import CONF_FILTER_RUNTIME_SENSOR
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
 from .entity import FrigidaireEntity, async_add_appliance_entities
 
+PARALLEL_UPDATES = 0  # read-only; the coordinator fetches for every entity
+
 FRIGIDAIRE_TO_HA_UNIT = {
     Unit.FAHRENHEIT: UnitOfTemperature.FAHRENHEIT,
     Unit.CELSIUS: UnitOfTemperature.CELSIUS,
@@ -36,11 +38,10 @@ class SensorDescription:
 
     Sensors without an ``option`` are created only when the appliance reports a usable value,
     so appliances without the hardware stay clean. Opt-in sensors are created when their
-    option is on and go unavailable while the value is missing.
+    option is on and show unknown while the value is missing.
     """
 
-    key: str
-    name: str
+    key: str  # also the translation key of its name and icon
     value_fn: Callable[[Appliance], float | None]
     device_class: SensorDeviceClass
     native_unit: str | None = None
@@ -48,7 +49,6 @@ class SensorDescription:
     state_class: SensorStateClass = SensorStateClass.MEASUREMENT
     entity_category: EntityCategory | None = None
     enabled_default: bool = True
-    icon: str | None = None
     attributes_fn: Callable[[Appliance], Mapping[str, Any] | None] | None = None
     destination: Destination | None = None  # only this appliance type
     option: str | None = None  # a per-device option key in const.py
@@ -60,7 +60,6 @@ class SensorDescription:
 SENSOR_DESCRIPTIONS = (
     SensorDescription(
         key="temperature",
-        name="Temperature",
         value_fn=lambda appliance: appliance.ambient_temperature,
         device_class=SensorDeviceClass.TEMPERATURE,
         native_unit_fn=lambda appliance: FRIGIDAIRE_TO_HA_UNIT.get(appliance.temperature_unit),
@@ -69,21 +68,18 @@ SENSOR_DESCRIPTIONS = (
     ),
     SensorDescription(
         key="humidity",
-        name="Humidity",
         value_fn=lambda appliance: appliance.humidity,
         device_class=SensorDeviceClass.HUMIDITY,
         native_unit=PERCENTAGE,
     ),
     SensorDescription(
         key="pm25",
-        name="PM2.5",
         value_fn=lambda appliance: appliance.pm25,
         device_class=SensorDeviceClass.PM25,
         native_unit=UnitOfDensity.MICROGRAMS_PER_CUBIC_METER,
     ),
     SensorDescription(
         key="wifi_signal",
-        name="Wi-Fi Signal",
         value_fn=lambda appliance: appliance.wifi_rssi,
         device_class=SensorDeviceClass.SIGNAL_STRENGTH,
         native_unit=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
@@ -97,35 +93,29 @@ SENSOR_DESCRIPTIONS = (
     # Lifetime counters some dehumidifiers report. Maintenance data, so diagnostic and off by default.
     SensorDescription(
         key="compressor_runtime",
-        name="Compressor Runtime",
         value_fn=lambda appliance: appliance.compressor_runtime_seconds,
         device_class=SensorDeviceClass.DURATION,
         native_unit=UnitOfTime.SECONDS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
         enabled_default=False,
-        icon="mdi:timer-outline",
     ),
     SensorDescription(
         key="total_runtime",
-        name="Total Runtime",
         value_fn=lambda appliance: appliance.total_runtime_seconds,
         device_class=SensorDeviceClass.DURATION,
         native_unit=UnitOfTime.SECONDS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
         enabled_default=False,
-        icon="mdi:timer-outline",
     ),
     SensorDescription(
         key="filter_runtime",
-        name="Filter Runtime",
         value_fn=lambda appliance: appliance.filter_runtime_seconds,
         device_class=SensorDeviceClass.DURATION,
         native_unit=UnitOfTime.SECONDS,
         state_class=SensorStateClass.TOTAL_INCREASING,
         entity_category=EntityCategory.DIAGNOSTIC,
-        icon="mdi:air-filter",
         option=CONF_FILTER_RUNTIME_SENSOR,
     ),
 )
@@ -159,14 +149,16 @@ class FrigidaireSensor(FrigidaireEntity, SensorEntity):
 
     def __init__(self, coordinator: FrigidaireCoordinator, appliance: Appliance, description: SensorDescription):
         super().__init__(
-            coordinator, appliance, unique_id=f"{appliance.appliance_id}_{description.key}", name=description.name
+            coordinator,
+            appliance,
+            unique_id=f"{appliance.appliance_id}_{description.key}",
+            translation_key=description.key,
         )
         self._description = description
         self._attr_device_class = description.device_class
         self._attr_state_class = description.state_class
         self._attr_entity_category = description.entity_category
         self._attr_entity_registry_enabled_default = description.enabled_default
-        self._attr_icon = description.icon
 
     @property
     def native_unit_of_measurement(self) -> str | None:
@@ -177,12 +169,6 @@ class FrigidaireSensor(FrigidaireEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self._description.value_fn(self.appliance)
-
-    @property
-    def available(self) -> bool:
-        # An appliance can stop reporting a value (or report a placeholder) while staying
-        # online, so go unavailable rather than holding a stale reading.
-        return super().available and self.native_value is not None
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

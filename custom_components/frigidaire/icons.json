@@ -1,0 +1,45 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "bucket_status": {
+        "default": "mdi:cup-water",
+        "state": {
+          "on": "mdi:water-alert"
+        }
+      },
+      "condensate_pump": {
+        "default": "mdi:pump"
+      },
+      "hepa_filter": {
+        "default": "mdi:air-filter"
+      }
+    },
+    "sensor": {
+      "compressor_runtime": {
+        "default": "mdi:timer-outline"
+      },
+      "filter_runtime": {
+        "default": "mdi:air-filter"
+      },
+      "total_runtime": {
+        "default": "mdi:timer-outline"
+      }
+    },
+    "switch": {
+      "clean_air_mode": {
+        "default": "mdi:air-purifier"
+      },
+      "display_light": {
+        "default": "mdi:lightbulb-outline"
+      },
+      "ui_lock": {
+        "default": "mdi:lock"
+      }
+    }
+  },
+  "services": {
+    "set_fan_mode": {
+      "service": "mdi:fan"
+    }
+  }
+}

@@ -121,16 +121,22 @@ async def test_appliance_missing_from_the_account_goes_unavailable(
     assert "no longer on the account" not in caplog.text
 
 
-async def test_appliance_returning_to_the_account_recovers(hass: HomeAssistant, setup_entry, poll) -> None:
+async def test_appliance_returning_to_the_account_recovers(
+    hass: HomeAssistant, setup_entry, poll, caplog: pytest.LogCaptureFixture
+) -> None:
     _entry, stub = await setup_entry(THREE)
     record = stub.records.pop("AC-TELICA-1")
     await poll()
+    await poll()
     assert state_of(hass, "climate", "AC-TELICA-1") == "unavailable"
+    # Logged once, not on every fetch it is missing from.
+    assert caplog.text.count("Office AC (AC-TELICA-1) was not in the latest fetch") == 1
 
     stub.records["AC-TELICA-1"] = record
     await poll()
 
     assert state_of(hass, "climate", "AC-TELICA-1") == "fan_only"
+    assert "Office AC (AC-TELICA-1) is back" in caplog.text
 
 
 async def test_record_without_an_appliance_id_is_skipped(

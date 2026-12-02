@@ -121,3 +121,16 @@ async def test_diagnostics_report_a_dropped_stream(
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, entry)
 
     assert diagnostics["stream_connected"] is False
+
+
+async def test_device_diagnostics_for_an_appliance_not_in_the_last_fetch(
+    hass: HomeAssistant, hass_client: ClientSessionGenerator, setup_entry, poll
+) -> None:
+    entry, stub = await setup_entry([LEGACY_AC, DEHUMIDIFIER])
+    device = dr.async_get(hass).async_get_device_by_identifier((DOMAIN, "DH-1"), entry.entry_id)
+    stub.records.pop("DH-1")
+    await poll()
+
+    diagnostics = await get_diagnostics_for_device(hass, hass_client, entry, device)
+
+    assert diagnostics == {"error": "appliance not in the last account fetch"}
