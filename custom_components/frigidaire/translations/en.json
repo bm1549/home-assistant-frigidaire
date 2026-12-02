@@ -18,7 +18,7 @@
                 "description": "Choose how you sign in to the Frigidaire app. If you sign in with Google or Apple, use an API key. The method cannot be changed later without deleting the entry and adding it again.",
                 "menu_options": {
                     "password": "Email and password",
-                    "api_key": "API key (beta), required for Google or Apple sign-in"
+                    "api_key": "API key, required for Google or Apple sign-in"
                 }
             },
             "password": {
@@ -29,8 +29,8 @@
                 }
             },
             "api_key": {
-                "title": "API key (beta)",
-                "description": "Sign in to the [Electrolux developer portal]({portal_url}) with your Frigidaire account, including Google or Apple sign-in, and create an API key. Copy three values from the portal: the API key, the access token and the refresh token.\n\nThe refresh token works only once: Home Assistant replaces it as it goes, so do not use the same tokens in another Home Assistant or a script, or each will sign the other out. This sign-in method is in beta.",
+                "title": "API key",
+                "description": "Sign in to the [Electrolux developer portal]({portal_url}) with your Frigidaire account, including Google or Apple sign-in, and create an API key. Copy three values from the portal: the API key, the access token and the refresh token.\n\nThe refresh token works only once: Home Assistant replaces it as it goes, so do not use the same tokens in another Home Assistant or a script, or each will sign the other out.",
                 "data": {
                     "api_key": "API key",
                     "access_token": "Access token",
