@@ -24,7 +24,7 @@ from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode, Unit
+from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode, Setting, Unit
 
 from .const import CONF_HEAT_SUPPORTED
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
@@ -84,8 +84,12 @@ MODE_STATE_TO_HA_ACTION = {
     Mode.DRY: HVACAction.DRYING,
 }
 
+# Home Assistant has no constant for it.
+FAN_QUIET = "quiet"
+
 FRIGIDAIRE_TO_HA_FAN_SPEED = {
     FanSpeed.AUTO: FAN_AUTO,
+    FanSpeed.QUIET: FAN_QUIET,
     FanSpeed.LOW: FAN_LOW,
     FanSpeed.MEDIUM: FAN_MEDIUM,
     FanSpeed.HIGH: FAN_HIGH,
@@ -104,7 +108,6 @@ BASE_FEATURES = (
 class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
     """A Frigidaire air conditioner."""
 
-    _attr_fan_modes = [FAN_AUTO, FAN_LOW, FAN_MEDIUM, FAN_HIGH]
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.COOL, HVACMode.AUTO, HVACMode.FAN_ONLY, HVACMode.DRY]
     _attr_preset_modes = [PRESET_NONE, PRESET_SLEEP]
     _attr_target_temperature_step = 1
@@ -116,7 +119,20 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
         self._heat_supported = options.get(CONF_HEAT_SUPPORTED, False) is True
         if self._heat_supported:
             self._attr_hvac_modes = [*self._attr_hvac_modes, HVACMode.HEAT]
+        self._quiet_supported = False
+        self._update_fan_modes()
         self._update_swing_support()
+
+    def _update_fan_modes(self) -> None:
+        """Offer quiet only on models that list it in their capabilities or have reported it.
+
+        Once seen it stays offered, so the list does not change when the reported speed does.
+        """
+        appliance = self.appliance
+        listed = appliance.capability_values(Setting.FAN_SPEED) or frozenset()
+        self._quiet_supported |= FanSpeed.QUIET.value in listed or appliance.fan_speed is FanSpeed.QUIET
+        quiet = [FAN_QUIET] if self._quiet_supported else []
+        self._attr_fan_modes = [FAN_AUTO, *quiet, FAN_LOW, FAN_MEDIUM, FAN_HIGH]
 
     def _update_swing_support(self) -> None:
         """Advertise swing only on models with a motorised louver; the others omit the key."""
@@ -267,7 +283,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
         await self.async_command(self.client.set_mode(self.appliance, mode), hvac_mode=hvac_mode)
 
     async def async_set_fan_mode(self, fan_mode: str) -> None:
-        if (fan_speed := HA_TO_FRIGIDAIRE_FAN_MODE.get(fan_mode)) is None:
+        if fan_mode not in (self.fan_modes or ()) or (fan_speed := HA_TO_FRIGIDAIRE_FAN_MODE.get(fan_mode)) is None:
             return
         await self.async_command(self.client.set_fan_speed(self.appliance, fan_speed), fan_mode=fan_mode)
 
@@ -287,5 +303,6 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
+        self._update_fan_modes()
         self._update_swing_support()
         super()._handle_coordinator_update()
