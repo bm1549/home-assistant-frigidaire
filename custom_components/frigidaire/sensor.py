@@ -38,7 +38,7 @@ class SensorDescription:
 
     Sensors without an ``option`` are created only when the appliance reports a usable value,
     so appliances without the hardware stay clean. Opt-in sensors are created when their
-    option is on and go unavailable while the value is missing.
+    option is on and show unknown while the value is missing.
     """
 
     key: str  # also the translation key of its name and icon
@@ -169,12 +169,6 @@ class FrigidaireSensor(FrigidaireEntity, SensorEntity):
     @property
     def native_value(self) -> float | None:
         return self._description.value_fn(self.appliance)
-
-    @property
-    def available(self) -> bool:
-        # An appliance can stop reporting a value (or report a placeholder) while staying
-        # online, so go unavailable rather than holding a stale reading.
-        return super().available and self.native_value is not None
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

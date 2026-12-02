@@ -86,6 +86,7 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
     """
 
     _attr_has_entity_name = True
+    _available_when_disconnected = False
 
     def __init__(
         self,
@@ -126,7 +127,11 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
 
     @property
     def available(self) -> bool:
-        return super().available and self.appliance_id in (self.coordinator.data or {})
+        if not super().available or self.appliance_id not in (self.coordinator.data or {}):
+            return False
+        # The cloud keeps serving a disconnected appliance's last values, which are stale by
+        # then. Its Connectivity sensor stays available to say so.
+        return self._available_when_disconnected or self.appliance.is_connected is not False
 
     async def async_command(
         self, command: Awaitable[None], *, rejected: str = "command_rejected", **optimistic: Any

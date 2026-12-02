@@ -69,3 +69,13 @@ async def test_no_runtime_sensors_without_the_readings(hass: HomeAssistant, setu
 
     assert sensor_id(hass, "DH-1_compressor_runtime") is None
     assert sensor_id(hass, "DH-1_total_runtime") is None
+
+
+async def test_a_value_the_appliance_stops_reporting_shows_unknown(hass: HomeAssistant, setup_entry, poll) -> None:
+    _entry, stub = await setup_entry([TELICA_AC])
+    humidity = sensor_id(hass, "AC-TELICA-1_humidity")
+
+    stub.records["AC-TELICA-1"] = with_reported(TELICA_AC, sensorHumidity=101)
+    await poll()
+
+    assert hass.states.get(humidity).state == "unknown"

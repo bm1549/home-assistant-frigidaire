@@ -37,14 +37,14 @@ async def test_bucket_sensor_is_on_when_tank_full_reported(hass: HomeAssistant, 
     assert hass.states.get(bucket_sensor_id(hass)).state == "on"
 
 
-async def test_bucket_sensor_unavailable_when_model_reports_no_bucket_signal(hass: HomeAssistant, setup_entry) -> None:
+async def test_bucket_sensor_unknown_when_model_reports_no_bucket_signal(hass: HomeAssistant, setup_entry) -> None:
     record = with_reported(DEHUMIDIFIER)
     for key in ("alerts", "waterBucketLevel"):
         record["properties"]["reported"].pop(key)
 
     await setup_entry([record], options=BUCKET_ENABLED)
 
-    assert hass.states.get(bucket_sensor_id(hass)).state == "unavailable"
+    assert hass.states.get(bucket_sensor_id(hass)).state == "unknown"
 
 
 async def test_bucket_sensor_not_created_without_option_or_for_air_conditioners(

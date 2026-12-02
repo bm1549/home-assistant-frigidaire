@@ -25,8 +25,8 @@ class BinarySensorDescription:
     """A binary sensor derived from the appliance snapshot (and, for the estimate, the coordinator).
 
     Sensors without an ``option`` are created only when the appliance reports the value.
-    Opt-in sensors are created when their option is on and go unavailable while the value
-    is unknown, so models that never report it show that rather than a misleading "off".
+    Opt-in sensors are created when their option is on and show unknown while the value is
+    missing, so models that never report it show that rather than a misleading "off".
     """
 
     key: str  # also the translation key of its name, states and icon
@@ -44,8 +44,7 @@ def _filter_state(appliance: Appliance) -> Mapping[str, Any] | None:
 
 
 BINARY_SENSOR_DESCRIPTIONS = (
-    # Distinguishes a genuinely offline appliance from stale values: a disconnected
-    # appliance keeps serving its last-known state, so every other entity looks healthy.
+    # Stays available while the appliance is disconnected, when every other entity is not.
     BinarySensorDescription(
         key="connectivity",
         is_on=lambda _coordinator, appliance: appliance.is_connected,
@@ -136,16 +135,13 @@ class FrigidaireBinarySensor(FrigidaireEntity, BinarySensorEntity):
             translation_key=description.key,
         )
         self._description = description
+        self._available_when_disconnected = description.key == "connectivity"
         self._attr_device_class = description.device_class
         self._attr_entity_category = description.entity_category
 
     @property
     def is_on(self) -> bool | None:
         return self._description.is_on(self.coordinator, self.appliance)
-
-    @property
-    def available(self) -> bool:
-        return super().available and self.is_on is not None
 
     @property
     def extra_state_attributes(self) -> Mapping[str, Any] | None:

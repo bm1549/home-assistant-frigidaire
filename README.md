@@ -60,7 +60,7 @@ Created for each appliance that reports the value:
 | Humidity | Sensor | Some ACs too |
 | PM2.5 | Sensor | µg/m³. PM10 is left out: it only ever repeats PM2.5 or a placeholder |
 | Wi-Fi Signal | Sensor | Diagnostic, disabled by default |
-| Connectivity | Binary sensor | Off when the cloud cannot reach the appliance; the other entities then keep their last values |
+| Connectivity | Binary sensor | Off when the cloud cannot reach the appliance; the appliance's other entities are then unavailable |
 | Compressor | Binary sensor | Real compressor state, on models that report it (such as Husky and Eagle) |
 | Condensate Pump, HEPA Filter Inserted | Binary sensors | Diagnostic |
 | Compressor Runtime, Total Runtime | Sensors | Diagnostic, disabled by default |
@@ -233,7 +233,6 @@ Entity IDs follow the appliance names in the Frigidaire app.
 ## Known limitations
 
 - **Cloud only.** When Frigidaire's cloud or your internet is down, the entities are unavailable and commands fail.
-  When only the appliance is offline, the Connectivity sensor turns off and the other entities keep their last values.
 - **Heat is not detected**; turn it on per appliance.
 - **Most ACs do not report their compressor**; the estimate is a guess from temperatures.
 - **Unsupported settings are ignored** by the appliance without an error.
@@ -249,7 +248,8 @@ Entity IDs follow the appliance names in the Frigidaire app.
 - **Asked to re-authenticate?** Enter the new password, or new API key values, in the prompt; the entry keeps its
   options.
 - **No appliances found?** Check they are online in the Frigidaire app.
-- **Stale values?** If the Connectivity sensor is off, the appliance is offline; check its Wi-Fi in the app.
+- **Entities unavailable?** If the Connectivity sensor is off, the appliance is offline; check its Wi-Fi in the app.
+  A sensor that shows unknown has a value the appliance did not report this time.
 - **"Refused the command in its current state"?** The appliance does not accept that setting in its current mode.
 - **"Rate limited by Frigidaire"?** The integration retries by itself. With email and password, signing in to the app
   on many devices uses up the account's sessions.
