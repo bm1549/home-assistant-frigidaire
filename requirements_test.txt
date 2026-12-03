@@ -1,2 +1,2 @@
 pytest-homeassistant-custom-component==0.13.375
-frigidaire==1.4.0
+frigidaire==1.5.0
