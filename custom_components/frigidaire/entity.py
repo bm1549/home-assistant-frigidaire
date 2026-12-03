@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable, Iterable
-from typing import Any
+from typing import Any, cast
 
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -69,8 +69,9 @@ class Optimistic:
         self._values[key] = value
         self._until = time.monotonic() + OPTIMISTIC_WINDOW
 
-    def get(self, key: str) -> Any:
-        return self._values.get(key) if time.monotonic() < self._until else None
+    def get[T](self, key: str, kind: type[T]) -> T | None:
+        """The value held for ``key``, which was set as a ``kind``, or None once the window has passed."""
+        return cast(T | None, self._values.get(key)) if time.monotonic() < self._until else None
 
     def expire(self) -> None:
         if time.monotonic() >= self._until:

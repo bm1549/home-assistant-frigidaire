@@ -10,12 +10,12 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 from homeassistant.const import (
     PERCENTAGE,
     SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    EntityCategory,
     UnitOfDensity,
     UnitOfTemperature,
     UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from frigidaire import Appliance, Destination, Unit
@@ -26,7 +26,7 @@ from .entity import FrigidaireEntity, async_add_appliance_entities
 
 PARALLEL_UPDATES = 0  # read-only; the coordinator fetches for every entity
 
-FRIGIDAIRE_TO_HA_UNIT = {
+FRIGIDAIRE_TO_HA_UNIT: dict[Unit | None, UnitOfTemperature] = {
     Unit.FAHRENHEIT: UnitOfTemperature.FAHRENHEIT,
     Unit.CELSIUS: UnitOfTemperature.CELSIUS,
 }

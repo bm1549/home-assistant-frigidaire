@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode
+from frigidaire import Appliance, ApplianceState, Destination, Detail, FanSpeed, Mode
 
 from .const import DOMAIN
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
@@ -50,7 +50,7 @@ async def async_setup_entry(
     )
 
 
-FRIGIDAIRE_TO_HA_MODE = {
+FRIGIDAIRE_TO_HA_MODE: dict[Mode | None, str] = {
     Mode.DRY: MODE_NORMAL,
     Mode.CONTINUOUS: MODE_BOOST,
     Mode.QUIET: MODE_SLEEP,
@@ -65,12 +65,12 @@ HA_TO_FRIGIDAIRE_MODE = {
     MODE_AUTO: Mode.AUTO,
 }
 
-FRIGIDAIRE_TO_HA_FAN_MODE = {
+FRIGIDAIRE_TO_HA_FAN_MODE: dict[FanSpeed | None, str] = {
     FanSpeed.LOW: FAN_LOW,
     FanSpeed.MEDIUM: FAN_MEDIUM,
     FanSpeed.HIGH: FAN_HIGH,
 }
-HA_TO_FRIGIDAIRE_FAN_MODE = {v: k for k, v in FRIGIDAIRE_TO_HA_FAN_MODE.items()}
+HA_TO_FRIGIDAIRE_FAN_MODE: dict[str, FanSpeed] = {v: k for k, v in FRIGIDAIRE_TO_HA_FAN_MODE.items() if k is not None}
 
 
 class FrigidaireDehumidifier(FrigidaireEntity, HumidifierEntity):
@@ -82,7 +82,7 @@ class FrigidaireDehumidifier(FrigidaireEntity, HumidifierEntity):
     _attr_min_humidity = 35
     _attr_supported_features = HumidifierEntityFeature.MODES
 
-    def __init__(self, coordinator: FrigidaireCoordinator, appliance) -> None:
+    def __init__(self, coordinator: FrigidaireCoordinator, appliance: Appliance) -> None:
         super().__init__(coordinator, appliance, unique_id=appliance.appliance_id)
 
     @property

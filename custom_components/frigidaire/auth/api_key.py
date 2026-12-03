@@ -19,7 +19,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
@@ -40,7 +40,7 @@ RATE_LIMIT_ERRORS: tuple[type[frigidaire.FrigidaireException], ...] = ()
 
 CREDENTIAL_KEYS = ("api_key", "access_token", "refresh_token")
 _SECRET = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
-SCHEMA = vol.Schema({vol.Required(key): _SECRET for key in CREDENTIAL_KEYS})
+SCHEMA = probatio.Schema({probatio.Required(key): _SECRET for key in CREDENTIAL_KEYS})
 REAUTH_SCHEMA = SCHEMA
 
 USER_AGENT = "home-assistant-frigidaire"

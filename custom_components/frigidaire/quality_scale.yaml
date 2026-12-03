@@ -93,6 +93,4 @@ rules:
   inject-websession:
     status: todo
     comment: The library does not accept a session from Home Assistant yet.
-  strict-typing:
-    status: todo
-    comment: The library does not ship type information (py.typed), and the integration is not checked with mypy.
+  strict-typing: done

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import voluptuous as vol
+import probatio
 from homeassistant.components.humidifier import DOMAIN as HUMIDIFIER_DOMAIN
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import service
@@ -23,6 +23,6 @@ def async_setup_services(hass: HomeAssistant) -> None:
         DOMAIN,
         SERVICE_SET_FAN_MODE,
         entity_domain=HUMIDIFIER_DOMAIN,
-        schema={vol.Required(ATTR_FAN_MODE): vol.In(DEHUMIDIFIER_FAN_MODES)},
+        schema={probatio.Required(ATTR_FAN_MODE): probatio.In(DEHUMIDIFIER_FAN_MODES)},
         func="async_set_fan_mode",
     )

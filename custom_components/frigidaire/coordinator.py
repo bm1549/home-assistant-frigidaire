@@ -210,7 +210,8 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         return data
 
     def _backoff(self) -> timedelta:
-        return min(self._interval * 2 ** min(self._failures, 20), max(MAX_BACKOFF, self._interval))
+        factor: int = 2 ** min(self._failures, 20)
+        return min(self._interval * factor, max(MAX_BACKOFF, self._interval))
 
     async def async_refresh_appliance(self, appliance: Appliance) -> None:
         """Fetch one appliance's state, after a command, and publish it to every entity.

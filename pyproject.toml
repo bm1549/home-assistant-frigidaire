@@ -12,6 +12,21 @@ select = [
     "UP",  # pyupgrade
 ]
 
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["custom_components/frigidaire"]
+# custom_components has no __init__.py, so without this mypy puts it on the search path and
+# resolves `import frigidaire` to the integration itself instead of the library.
+explicit_package_bases = true
+
+# Home Assistant 2026.10 moved these names into each component's const module and re-exports
+# them implicitly. Importing from const would break the minimum in hacs.json (2026.9), where
+# they still live in the package itself, so the package import stays.
+[[tool.mypy.overrides]]
+module = ["homeassistant.components.binary_sensor", "homeassistant.components.humidifier", "homeassistant.components.switch"]
+implicit_reexport = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
