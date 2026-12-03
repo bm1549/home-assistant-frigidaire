@@ -6,10 +6,10 @@ Paired with bm1549/frigidaire. The library owns the appliance model: enums, `App
 
 ```
 uv venv --python 3.14 .venv && uv pip install -r requirements_test.txt
-.venv/bin/pytest -q && .venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/pytest -q && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
 ```
 
-Against an unreleased library: `uv pip install -e ../frigidaire`, then deselect `tests/test_requirements.py::test_installed_frigidaire_matches_manifest_pin`.
+Against an unreleased library: `uv pip install -e ../frigidaire` (for mypy, install a wheel built from it instead: mypy cannot follow an editable install's import hook), then deselect `tests/test_requirements.py::test_installed_frigidaire_matches_manifest_pin`.
 
 ## Tests
 
@@ -25,4 +25,5 @@ Against an unreleased library: `uv pip install -e ../frigidaire`, then deselect 
 - No maintainer hardware. Land a change unconfirmed only if its worst case is "does not help on some model", never "existing behaviour breaks".
 - Unique IDs, entity names, attribute keys and option keys are user-facing. Keep them.
 - Every push to main auto-releases a patch bump. `manifest.json` and `requirements_test.txt` must pin the same published library version; a library release auto-opens a bump PR here.
+- `mypy` runs strict (`pyproject.toml`). `Any` only where a Home Assistant signature has it, never for our own data, and no `cast` or `# type: ignore`: narrow with `isinstance`. A new optimistic value gets a field in `OptimisticValues`. Schemas use `probatio`, which Home Assistant uses and types its flows with, not `voluptuous`.
 - Commit messages: one subject line, no body, no trailers.

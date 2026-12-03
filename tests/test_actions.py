@@ -6,8 +6,8 @@ get through. A raw library error never reaches the caller.
 """
 
 import frigidaire
+import probatio
 import pytest
-import voluptuous as vol
 from frigidaire.testing import DEHUMIDIFIER, LEGACY_AC, TELICA_AC, with_reported
 from homeassistant.config_entries import SOURCE_REAUTH
 from homeassistant.core import HomeAssistant
@@ -107,7 +107,7 @@ async def test_set_fan_mode_action_sends_the_fan_speed(hass: HomeAssistant, setu
 async def test_set_fan_mode_action_refuses_an_unknown_speed(hass: HomeAssistant, setup_entry) -> None:
     _entry, stub = await setup_entry([DEHUMIDIFIER])
 
-    with pytest.raises(vol.Invalid):
+    with pytest.raises(probatio.Invalid):
         await hass.services.async_call(
             DOMAIN,
             "set_fan_mode",

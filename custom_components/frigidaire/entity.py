@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import time
 from collections.abc import Awaitable, Callable, Iterable
-from typing import Any
+from typing import TypedDict, Unpack
 
+from homeassistant.components.climate.const import HVACMode
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import area_registry as ar
@@ -58,23 +59,36 @@ def async_add_appliance_entities(
     coordinator.config_entry.async_on_unload(coordinator.async_add_listener(add_new))
 
 
+class OptimisticValues(TypedDict, total=False):
+    """The commanded values an entity can hold while the cloud catches up."""
+
+    temperature: float
+    hvac_mode: HVACMode
+    fan_mode: str
+    swing_mode: str
+    preset_mode: str
+    value: float
+
+
 class Optimistic:
     """Holds commanded values for a few seconds so the UI does not snap back before the cloud catches up."""
 
     def __init__(self) -> None:
-        self._values: dict[str, Any] = {}
+        self._values: OptimisticValues = {}
         self._until = 0.0
 
-    def set(self, key: str, value: Any) -> None:
-        self._values[key] = value
+    def hold(self, values: OptimisticValues) -> None:
+        self._values.update(values)
         self._until = time.monotonic() + OPTIMISTIC_WINDOW
 
-    def get(self, key: str) -> Any:
-        return self._values.get(key) if time.monotonic() < self._until else None
+    @property
+    def values(self) -> OptimisticValues:
+        """The values held now; empty once the window has passed."""
+        return self._values if time.monotonic() < self._until else {}
 
     def expire(self) -> None:
         if time.monotonic() >= self._until:
-            self._values.clear()
+            self._values = {}
 
 
 class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
@@ -134,7 +148,11 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
         return self._available_when_disconnected or self.appliance.is_connected is not False
 
     async def async_command(
-        self, command: Awaitable[None], *, rejected: str = "command_rejected", **optimistic: Any
+        self,
+        command: Awaitable[None],
+        *,
+        rejected: str = "command_rejected",
+        **optimistic: Unpack[OptimisticValues],
     ) -> None:
         """Send one library command, then hold ``optimistic`` values and refresh this appliance.
 
@@ -168,8 +186,8 @@ class FrigidaireEntity(CoordinatorEntity[FrigidaireCoordinator]):
                 translation_key="command_failed",
                 translation_placeholders={"device_name": self.appliance.nickname, "error": str(err)},
             ) from err
-        for key, value in optimistic.items():
-            self._optimistic.set(key, value)
+        if optimistic:
+            self._optimistic.hold(optimistic)
         if optimistic and self.hass is not None:
             self.async_write_ha_state()
         await self.coordinator.async_refresh_appliance(self.appliance)

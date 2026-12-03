@@ -16,7 +16,7 @@ import os
 from datetime import timedelta
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
@@ -26,8 +26,8 @@ from .errors import CannotConnect, InvalidAuth
 
 METHOD = "password"
 RESYNC_INTERVAL = timedelta(seconds=30)
-SCHEMA = vol.Schema({"username": str, "password": str})
-REAUTH_SCHEMA = vol.Schema({vol.Required("password"): str})
+SCHEMA = probatio.Schema({"username": str, "password": str})
+REAUTH_SCHEMA = probatio.Schema({probatio.Required("password"): str})
 DESCRIPTION_PLACEHOLDERS: dict[str, str] = {}
 # Frigidaire's active-session cap: a rate limit to wait out, never a reason to log in again.
 RATE_LIMIT_ERRORS: tuple[type[frigidaire.FrigidaireException], ...] = (frigidaire.SessionCapError,)

@@ -108,9 +108,11 @@ def translated_error[E: HomeAssistantError](
 
 
 def _coerce_float(value: object, default: float) -> float:
+    if not isinstance(value, (int, float, str)):
+        return float(default)
     try:
-        return float(value)  # type: ignore[arg-type]
-    except TypeError, ValueError:
+        return float(value)
+    except ValueError:
         return float(default)
 
 
@@ -210,7 +212,8 @@ class FrigidaireCoordinator(DataUpdateCoordinator[dict[str, Appliance]]):
         return data
 
     def _backoff(self) -> timedelta:
-        return min(self._interval * 2 ** min(self._failures, 20), max(MAX_BACKOFF, self._interval))
+        factor: int = 2 ** min(self._failures, 20)
+        return min(self._interval * factor, max(MAX_BACKOFF, self._interval))
 
     async def async_refresh_appliance(self, appliance: Appliance) -> None:
         """Fetch one appliance's state, after a command, and publish it to every entity.

@@ -6,7 +6,7 @@ import logging
 from collections.abc import Callable, Coroutine
 from typing import Any
 
-import voluptuous as vol
+import probatio
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult
 
@@ -33,29 +33,33 @@ _LOGGER = logging.getLogger(__name__)
 ALL_OPTIONS = {**SWITCH_OPTIONS, **BINARY_SENSOR_OPTIONS, **SENSOR_OPTIONS}
 
 
-def _device_schema(current: dict, appliance: frigidaire.Appliance) -> vol.Schema:
-    fields: dict = {vol.Optional(key, default=current.get(key, False)): bool for key in ALL_OPTIONS}
+def _device_schema(current: dict[str, Any], appliance: frigidaire.Appliance) -> probatio.Schema:
+    fields: dict[probatio.Marker, Any] = {
+        probatio.Optional(key, default=current.get(key, False)): bool for key in ALL_OPTIONS
+    }
 
     if appliance.destination is frigidaire.Destination.AIR_CONDITIONER:
-        fields[vol.Optional(CONF_HEAT_SUPPORTED, default=current.get(CONF_HEAT_SUPPORTED, False))] = bool
-        fields[vol.Optional(CONF_COMPRESSOR_ESTIMATE, default=current.get(CONF_COMPRESSOR_ESTIMATE, False))] = bool
+        fields[probatio.Optional(CONF_HEAT_SUPPORTED, default=current.get(CONF_HEAT_SUPPORTED, False))] = bool
+        fields[probatio.Optional(CONF_COMPRESSOR_ESTIMATE, default=current.get(CONF_COMPRESSOR_ESTIMATE, False))] = bool
         fields[
-            vol.Optional(
+            probatio.Optional(
                 CONF_COOL_HYSTERESIS,
                 default=float(current.get(CONF_COOL_HYSTERESIS, DEFAULT_COOL_HYSTERESIS)),
             )
-        ] = vol.All(vol.Coerce(float), vol.Range(min=0, max=10))
+        ] = probatio.All(probatio.Coerce(float), probatio.Range(min=0, max=10))
         fields[
-            vol.Optional(
+            probatio.Optional(
                 CONF_COMPRESSOR_OFF_DELAY,
                 default=int(current.get(CONF_COMPRESSOR_OFF_DELAY, DEFAULT_COMPRESSOR_OFF_DELAY)),
             )
-        ] = vol.All(vol.Coerce(int), vol.Range(min=0, max=3600))
+        ] = probatio.All(probatio.Coerce(int), probatio.Range(min=0, max=3600))
 
-    return vol.Schema(fields)
+    return probatio.Schema(fields)
 
 
-def _form_schema(flow: config_entries.ConfigFlow, schema: vol.Schema, typed: dict | None, data: dict) -> vol.Schema:
+def _form_schema(
+    flow: config_entries.ConfigFlow, schema: probatio.Schema, typed: dict[str, Any] | None, data: dict[str, Any]
+) -> probatio.Schema:
     """The form to show again after a failed validation.
 
     When validation changed what was typed, for example because it refreshed the API key

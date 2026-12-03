@@ -24,7 +24,7 @@ from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from frigidaire import ApplianceState, Destination, Detail, FanSpeed, Mode, Setting, Unit
+from frigidaire import Appliance, ApplianceState, Destination, Detail, FanSpeed, Mode, Setting, Unit
 
 from .const import CONF_HEAT_SUPPORTED
 from .coordinator import FrigidaireConfigEntry, FrigidaireCoordinator
@@ -50,13 +50,15 @@ async def async_setup_entry(
     )
 
 
-FRIGIDAIRE_TO_HA_UNIT = {
+# Keyed by X | None throughout: the library returns None for a value a model does not report,
+# and looking that up falls through to the default.
+FRIGIDAIRE_TO_HA_UNIT: dict[Unit | None, UnitOfTemperature] = {
     Unit.FAHRENHEIT: UnitOfTemperature.FAHRENHEIT,
     Unit.CELSIUS: UnitOfTemperature.CELSIUS,
 }
-HA_TO_FRIGIDAIRE_UNIT = {v: k for k, v in FRIGIDAIRE_TO_HA_UNIT.items()}
+HA_TO_FRIGIDAIRE_UNIT: dict[str, Unit] = {v: k for k, v in FRIGIDAIRE_TO_HA_UNIT.items() if k is not None}
 
-FRIGIDAIRE_TO_HA_MODE = {
+FRIGIDAIRE_TO_HA_MODE: dict[Mode | None, HVACMode] = {
     Mode.OFF: HVACMode.OFF,
     Mode.COOL: HVACMode.COOL,
     Mode.HEAT: HVACMode.HEAT,
@@ -81,7 +83,7 @@ HA_TO_FRIGIDAIRE_HVAC_MODE = {
 # mode_state is the mode the appliance reports it is actually running. Only the concrete
 # running modes map to an action; ECO/AUTO/SMART are settings and fall through to the
 # mode-derived fallback in hvac_action.
-MODE_STATE_TO_HA_ACTION = {
+MODE_STATE_TO_HA_ACTION: dict[Mode | None, HVACAction] = {
     Mode.COOL: HVACAction.COOLING,
     Mode.HEAT: HVACAction.HEATING,
     Mode.FAN: HVACAction.FAN,
@@ -91,14 +93,14 @@ MODE_STATE_TO_HA_ACTION = {
 # Home Assistant has no constant for it.
 FAN_QUIET = "quiet"
 
-FRIGIDAIRE_TO_HA_FAN_SPEED = {
+FRIGIDAIRE_TO_HA_FAN_SPEED: dict[FanSpeed | None, str] = {
     FanSpeed.AUTO: FAN_AUTO,
     FanSpeed.QUIET: FAN_QUIET,
     FanSpeed.LOW: FAN_LOW,
     FanSpeed.MEDIUM: FAN_MEDIUM,
     FanSpeed.HIGH: FAN_HIGH,
 }
-HA_TO_FRIGIDAIRE_FAN_MODE = {v: k for k, v in FRIGIDAIRE_TO_HA_FAN_SPEED.items()}
+HA_TO_FRIGIDAIRE_FAN_MODE: dict[str, FanSpeed] = {v: k for k, v in FRIGIDAIRE_TO_HA_FAN_SPEED.items() if k is not None}
 
 BASE_FEATURES = (
     ClimateEntityFeature.TARGET_TEMPERATURE
@@ -116,9 +118,10 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
     _attr_preset_modes = [PRESET_NONE, PRESET_SLEEP]
     _attr_target_temperature_step = 1
 
-    def __init__(self, coordinator: FrigidaireCoordinator, appliance) -> None:
+    def __init__(self, coordinator: FrigidaireCoordinator, appliance: Appliance) -> None:
         super().__init__(coordinator, appliance, unique_id=appliance.appliance_id)
         # Explicit per-appliance opt-in, never inferred from the model name.
+        assert coordinator.config_entry is not None
         options = coordinator.config_entry.options.get(self.appliance_id, {})
         self._heat_supported = options.get(CONF_HEAT_SUPPORTED, False) is True
         if self._heat_supported:
@@ -171,7 +174,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def native_target_temperature(self) -> float | None:
-        if (temperature := self._optimistic.get("temperature")) is not None:
+        if (temperature := self._optimistic.values.get("temperature")) is not None:
             return temperature
         return self.appliance.target_temperature
 
@@ -184,7 +187,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def hvac_mode(self) -> HVACMode | None:
-        if (hvac_mode := self._optimistic.get("hvac_mode")) is not None:
+        if (hvac_mode := self._optimistic.values.get("hvac_mode")) is not None:
             return hvac_mode
         appliance = self.appliance
         if appliance.state is ApplianceState.OFF:
@@ -241,7 +244,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def fan_mode(self) -> str | None:
-        if (fan_mode := self._optimistic.get("fan_mode")) is not None:
+        if (fan_mode := self._optimistic.values.get("fan_mode")) is not None:
             return fan_mode
         return FRIGIDAIRE_TO_HA_FAN_SPEED.get(self.appliance.fan_speed)
 
@@ -249,13 +252,13 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
     def swing_mode(self) -> str | None:
         if not self._attr_supported_features & ClimateEntityFeature.SWING_MODE:
             return None
-        if (swing_mode := self._optimistic.get("swing_mode")) is not None:
+        if (swing_mode := self._optimistic.values.get("swing_mode")) is not None:
             return swing_mode
         return SWING_VERTICAL if self.appliance.vertical_swing else SWING_OFF
 
     @property
     def preset_mode(self) -> str | None:
-        if (preset_mode := self._optimistic.get("preset_mode")) is not None:
+        if (preset_mode := self._optimistic.values.get("preset_mode")) is not None:
             return preset_mode
         return PRESET_SLEEP if self.appliance.sleep_mode else PRESET_NONE
 

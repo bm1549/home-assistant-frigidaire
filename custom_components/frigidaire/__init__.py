@@ -34,7 +34,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: FrigidaireConfigEntry) -> bool:
     """Set up frigidaire from a config entry."""
     method = entry.data.get("auth_method")
-    if (module := METHODS.get(method)) is None:
+    if not isinstance(method, str) or (module := METHODS.get(method)) is None:
         raise ConfigEntryError(
             translation_domain=DOMAIN,
             translation_key="auth_method_unavailable",
