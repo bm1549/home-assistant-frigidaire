@@ -174,7 +174,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def native_target_temperature(self) -> float | None:
-        if (temperature := self._optimistic.get("temperature", float)) is not None:
+        if (temperature := self._optimistic.values.get("temperature")) is not None:
             return temperature
         return self.appliance.target_temperature
 
@@ -187,7 +187,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def hvac_mode(self) -> HVACMode | None:
-        if (hvac_mode := self._optimistic.get("hvac_mode", HVACMode)) is not None:
+        if (hvac_mode := self._optimistic.values.get("hvac_mode")) is not None:
             return hvac_mode
         appliance = self.appliance
         if appliance.state is ApplianceState.OFF:
@@ -244,7 +244,7 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
 
     @property
     def fan_mode(self) -> str | None:
-        if (fan_mode := self._optimistic.get("fan_mode", str)) is not None:
+        if (fan_mode := self._optimistic.values.get("fan_mode")) is not None:
             return fan_mode
         return FRIGIDAIRE_TO_HA_FAN_SPEED.get(self.appliance.fan_speed)
 
@@ -252,13 +252,13 @@ class FrigidaireClimate(FrigidaireEntity, ClimateEntity):
     def swing_mode(self) -> str | None:
         if not self._attr_supported_features & ClimateEntityFeature.SWING_MODE:
             return None
-        if (swing_mode := self._optimistic.get("swing_mode", str)) is not None:
+        if (swing_mode := self._optimistic.values.get("swing_mode")) is not None:
             return swing_mode
         return SWING_VERTICAL if self.appliance.vertical_swing else SWING_OFF
 
     @property
     def preset_mode(self) -> str | None:
-        if (preset_mode := self._optimistic.get("preset_mode", str)) is not None:
+        if (preset_mode := self._optimistic.values.get("preset_mode")) is not None:
             return preset_mode
         return PRESET_SLEEP if self.appliance.sleep_mode else PRESET_NONE
 

@@ -52,7 +52,7 @@ class FrigidaireTimerNumber(FrigidaireEntity, NumberEntity):
 
     @property
     def native_value(self) -> float:
-        if (value := self._optimistic.get("value", float)) is not None:
+        if (value := self._optimistic.values.get("value")) is not None:
             return value
         appliance = self.appliance
         if self._is_on_timer:

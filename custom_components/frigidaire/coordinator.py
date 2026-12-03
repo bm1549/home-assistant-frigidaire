@@ -108,9 +108,11 @@ def translated_error[E: HomeAssistantError](
 
 
 def _coerce_float(value: object, default: float) -> float:
+    if not isinstance(value, (int, float, str)):
+        return float(default)
     try:
-        return float(value)  # type: ignore[arg-type]
-    except TypeError, ValueError:
+        return float(value)
+    except ValueError:
         return float(default)
 
 
