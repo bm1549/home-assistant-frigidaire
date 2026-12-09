@@ -34,5 +34,11 @@ jobs:
         run: |
           minimum=$(jq -r '.homeassistant' hacs.json)
           echo "Checking against Home Assistant $minimum" >> "$GITHUB_STEP_SUMMARY"
-          pip install "homeassistant==$minimum" $(jq -r '.requirements[]' custom_components/frigidaire/manifest.json)
+          pip install "homeassistant==$minimum"
+          pip freeze > constraints.txt
+          # Install the requirements under Home Assistant's pins, as Home Assistant does.
+          if ! pip install -c constraints.txt $(jq -r '.requirements[]' custom_components/frigidaire/manifest.json); then
+            echo "::error::The requirements in manifest.json conflict with packages pinned by Home Assistant $minimum. Raise homeassistant in hacs.json or loosen the requirement."
+            exit 1
+          fi
       - run: python scripts/check_minimum_version.py
