@@ -22,6 +22,7 @@ from typing import Any
 import probatio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 import frigidaire
@@ -51,10 +52,21 @@ TokenCallback = Callable[[str, str], None]
 
 
 def build_backend(
-    api_key: str, access_token: str, refresh_token: str, on_tokens: TokenCallback | None
+    hass: HomeAssistant, api_key: str, access_token: str, refresh_token: str, on_tokens: TokenCallback | None
 ) -> frigidaire.ApiKeyBackend:
-    """The one place this method's backend is constructed. Tests patch it to return a fake."""
-    return frigidaire.ApiKeyBackend(api_key, access_token, refresh_token, on_tokens=on_tokens, user_agent=USER_AGENT)
+    """The one place this method's backend is constructed. Tests patch it to return a fake.
+
+    Its requests and live update stream go through Home Assistant's shared aiohttp session, which
+    the backend never closes.
+    """
+    return frigidaire.ApiKeyBackend(
+        api_key,
+        access_token,
+        refresh_token,
+        on_tokens=on_tokens,
+        user_agent=USER_AGENT,
+        session=async_get_clientsession(hass),
+    )
 
 
 async def async_validate(
@@ -79,7 +91,9 @@ async def async_validate(
         ):
             raise CredentialsInUse
     try:
-        backend = build_backend(user_input["api_key"], user_input["access_token"], user_input["refresh_token"], None)
+        backend = build_backend(
+            hass, user_input["api_key"], user_input["access_token"], user_input["refresh_token"], None
+        )
     except frigidaire.AuthenticationError as err:  # for example, an access token that is not a JWT
         raise InvalidAuth from err
     except frigidaire.FrigidaireException as err:
@@ -122,7 +136,9 @@ def create_backend(hass: HomeAssistant, entry: ConfigEntry) -> frigidaire.Backen
         )
         held = refresh_token
 
-    return build_backend(entry.data["api_key"], entry.data["access_token"], entry.data["refresh_token"], save_tokens)
+    return build_backend(
+        hass, entry.data["api_key"], entry.data["access_token"], entry.data["refresh_token"], save_tokens
+    )
 
 
 def reauth_description_placeholders(entry: ConfigEntry) -> dict[str, str]:
