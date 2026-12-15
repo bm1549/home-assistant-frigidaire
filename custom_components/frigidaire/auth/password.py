@@ -19,6 +19,7 @@ from typing import Any
 import probatio
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 import frigidaire
 
@@ -36,9 +37,20 @@ LEGACY_SESSION_FILE = "frigidaire.json"
 TIMEOUT = 60  # seconds
 
 
-def build_backend(username: str, password: str, session_store: frigidaire.SessionStore) -> frigidaire.Backend:
-    """The one place this method's backend is constructed. Tests patch it to return a fake."""
-    return frigidaire.PasswordBackend(username, password, session_store=session_store, timeout=TIMEOUT)
+def build_backend(
+    hass: HomeAssistant, username: str, password: str, session_store: frigidaire.SessionStore
+) -> frigidaire.Backend:
+    """The one place this method's backend is constructed. Tests patch it to return a fake.
+
+    Its requests go through Home Assistant's shared aiohttp session, which the backend never closes.
+    """
+    return frigidaire.PasswordBackend(
+        username,
+        password,
+        session=async_get_clientsession(hass),
+        session_store=session_store,
+        timeout=TIMEOUT,
+    )
 
 
 def _session_path(hass: HomeAssistant, entry_id: str | None) -> str:
@@ -90,7 +102,7 @@ async def async_validate(
     ``entry`` is the entry being re-authenticated, whose session file then receives the new session.
     """
     store = _FreshLoginStore(_session_path(hass, entry.entry_id if entry else None))
-    client = frigidaire.AsyncFrigidaire(build_backend(user_input["username"], user_input["password"], store))
+    client = frigidaire.AsyncFrigidaire(build_backend(hass, user_input["username"], user_input["password"], store))
     try:
         await client.connect()
         appliances = await client.get_appliances()
@@ -109,7 +121,7 @@ async def async_validate(
 def create_backend(hass: HomeAssistant, entry: ConfigEntry) -> frigidaire.Backend:
     """The backend for a configured entry, reusing its saved session while the server accepts it."""
     store = _EntrySessionStore(_session_path(hass, entry.entry_id), _session_path(hass, None))
-    return build_backend(entry.data["username"], entry.data["password"], store)
+    return build_backend(hass, entry.data["username"], entry.data["password"], store)
 
 
 def reauth_description_placeholders(entry: ConfigEntry) -> dict[str, str]:

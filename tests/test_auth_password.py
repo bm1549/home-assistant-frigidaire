@@ -9,6 +9,7 @@ import frigidaire
 import pytest
 from frigidaire.testing import LEGACY_AC
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.frigidaire.auth import METHODS, password
@@ -31,9 +32,24 @@ def store_for_entry(hass: HomeAssistant, entry) -> frigidaire.SessionStore:
     """The session store create_backend hands the backend, before any login touches it."""
     with patch.object(password, "build_backend") as build:
         password.create_backend(hass, entry)
-    username, secret, store = build.call_args.args
+    built_for, username, secret, store = build.call_args.args
+    assert built_for is hass
     assert (username, secret) == ("user@example.com", "secret")
     return store
+
+
+async def test_the_backend_uses_home_assistants_shared_http_session(hass: HomeAssistant) -> None:
+    """inject-websession: requests go through Home Assistant's aiohttp session, never one of the library's own."""
+    store = frigidaire.JsonFileSessionStore(hass.config.path("unused.json"))
+    with patch.object(frigidaire, "PasswordBackend") as backend_class:
+        password.build_backend(hass, "user@example.com", "secret", store)
+
+    assert backend_class.call_args.args == ("user@example.com", "secret")
+    assert backend_class.call_args.kwargs == {
+        "session": async_get_clientsession(hass),
+        "session_store": store,
+        "timeout": password.TIMEOUT,
+    }
 
 
 def test_password_is_the_first_menu_entry() -> None:
