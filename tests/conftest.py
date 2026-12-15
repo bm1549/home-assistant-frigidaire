@@ -127,7 +127,7 @@ def _install_api_key(build: MagicMock, records: list[dict]) -> FakeBackend:
     ``on_tokens`` is the callback it got, so token saving runs as with the real backend."""
     stub = FakeApiKeyBackend(records)
 
-    def construct(api_key: str, access_token: str, refresh_token: str, on_tokens) -> FakeBackend:
+    def construct(hass, api_key: str, access_token: str, refresh_token: str, on_tokens) -> FakeBackend:
         stub.credentials = {"api_key": api_key, "access_token": access_token, "refresh_token": refresh_token}
         stub.tokens = (access_token, refresh_token)
         stub.on_tokens = on_tokens

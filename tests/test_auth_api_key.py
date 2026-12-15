@@ -12,6 +12,7 @@ from homeassistant import config_entries
 from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from custom_components.frigidaire.auth import METHODS, api_key
 from custom_components.frigidaire.auth.errors import CannotConnect, InvalidAuth
@@ -146,14 +147,27 @@ async def test_tokens_that_cannot_be_loaded_are_invalid_auth(hass: HomeAssistant
             await api_key.async_validate(hass, dict(TYPED))
 
 
-async def test_the_factory_builds_the_librarys_backend_without_any_request() -> None:
-    backend = api_key.build_backend("the-api-key", "access-1", "refresh-1", None)
+async def test_the_factory_builds_the_librarys_backend_without_any_request(hass: HomeAssistant) -> None:
+    backend = api_key.build_backend(hass, "the-api-key", "access-1", "refresh-1", None)
     try:
         assert isinstance(backend, frigidaire.ApiKeyBackend)
         assert backend.tokens == ("access-1", "refresh-1")
         assert "the-api-key" not in repr(backend) and "refresh-1" not in repr(backend)
     finally:
         await backend.close()
+
+
+async def test_the_backend_uses_home_assistants_shared_http_session(hass: HomeAssistant) -> None:
+    """inject-websession: requests go through Home Assistant's aiohttp session, never one of the SDK's own."""
+    with patch.object(frigidaire, "ApiKeyBackend") as backend_class:
+        api_key.build_backend(hass, "the-api-key", "access-1", "refresh-1", None)
+
+    assert backend_class.call_args.args == ("the-api-key", "access-1", "refresh-1")
+    assert backend_class.call_args.kwargs == {
+        "on_tokens": None,
+        "user_agent": api_key.USER_AGENT,
+        "session": async_get_clientsession(hass),
+    }
 
 
 async def test_rotated_tokens_are_written_to_the_entry_at_once(hass: HomeAssistant, setup_entry, settle) -> None:

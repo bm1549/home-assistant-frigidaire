@@ -275,7 +275,7 @@ it gets a new device.
 
 ## Quality
 
-A self-assessment against the Bronze, Silver and Gold rules of the Home Assistant
+A self-assessment against the Bronze, Silver, Gold and Platinum rules of the Home Assistant
 [integration quality scale](https://contributors.home-assistant.io/core/quality-scale/), which awards custom
 integrations no official tier. [`quality_scale.yaml`](custom_components/frigidaire/quality_scale.yaml) gives each
 rule's status and the reason for each exemption. `tests/test_quality_scale.py` checks what a test can, and CI
