@@ -88,9 +88,14 @@ rules:
 
   # Platinum
   async-dependency:
-    status: todo
-    comment: The email-and-password backend of the library runs blocking requests in a worker thread.
+    status: done
+    comment: >-
+      Both backends of the library are async on aiohttp: no request runs in a thread. Only the
+      session file of the email-and-password backend is read and written in the executor.
   inject-websession:
     status: todo
-    comment: The library does not accept a session from Home Assistant yet.
+    comment: >-
+      The email-and-password backend sends its requests on Home Assistant's shared aiohttp session.
+      The API key backend cannot yet: the Electrolux SDK it uses opens its own session for each
+      request.
   strict-typing: done

@@ -77,7 +77,7 @@ def _install_password(build: MagicMock, records: list[dict]) -> FakeBackend:
     a session to that store, as a real login does, so the session-file behaviour is exercised too."""
     stub = FakeBackend(records)
 
-    def construct(username: str, password: str, session_store) -> FakeBackend:
+    def construct(hass, username: str, password: str, session_store) -> FakeBackend:
         stub.credentials = {"username": username, "password": password}
         stub.username = username
         stub.password = password
