@@ -1,3 +1,6 @@
 pytest-homeassistant-custom-component==0.13.375
 frigidaire==2.0.0
+# The version Home Assistant itself pins. Nothing else holds it back, and the test plugin above patches
+# its internals, so a newer release breaks every test. Move it together with the plugin.
+habluetooth==7.1.2
 mypy==2.4.1

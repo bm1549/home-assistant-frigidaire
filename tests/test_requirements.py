@@ -5,6 +5,8 @@ import re
 from importlib import metadata
 from pathlib import Path
 
+import homeassistant
+
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "custom_components" / "frigidaire" / "manifest.json"
 REQUIREMENTS_TEST = ROOT / "requirements_test.txt"
@@ -26,3 +28,9 @@ def test_installed_frigidaire_matches_manifest_pin() -> None:
     """The harness must exercise the library version users actually get."""
     manifest_pin = _pinned(json.loads(MANIFEST.read_text())["requirements"])
     assert metadata.version("frigidaire") == manifest_pin
+
+
+def test_installed_habluetooth_matches_home_assistant_pin() -> None:
+    """The test plugin patches habluetooth internals, so it only works with the version core pins."""
+    constraints = Path(homeassistant.__path__[0]) / "package_constraints.txt"
+    assert f"habluetooth=={metadata.version('habluetooth')}" in constraints.read_text().splitlines()
