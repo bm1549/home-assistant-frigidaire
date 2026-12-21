@@ -29,15 +29,9 @@ jobs:
           python-version: "3.14"
 
       - name: Install against the latest Home Assistant
-        run: |
-          pip install -r requirements_test.txt
-          # Deliberately unpinned: this is the whole point of the workflow. The frigidaire client
-          # stays at its pinned version so a change there cannot be mistaken for a core deprecation.
-          pip install -U pytest-homeassistant-custom-component
-          # Follow the habluetooth version this Home Assistant pins, not the one in
-          # requirements_test.txt, or the test plugin's patches may not match it.
-          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__path__[0]) / "package_constraints.txt")')
-          pip install "$(grep '^habluetooth==' "$constraints")"
+        # Deliberately the newest: this is the whole point of the workflow. The frigidaire client stays
+        # at its pinned version so a change there cannot be mistaken for a core deprecation.
+        run: python scripts/install_test_requirements.py --latest
 
       - name: Record which Home Assistant we got
         id: ha

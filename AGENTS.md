@@ -5,7 +5,7 @@ Paired with bm1549/frigidaire. The library owns the appliance model: enums, `App
 ## Setup and checks
 
 ```
-uv venv --python 3.14 .venv && uv pip install -r requirements_test.txt
+uv venv --python 3.14 .venv && .venv/bin/python scripts/install_test_requirements.py
 .venv/bin/pytest -q && .venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy
 ```
 

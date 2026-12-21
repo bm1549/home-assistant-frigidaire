@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_test.txt
+      - run: python scripts/install_test_requirements.py
       # The quality scale asks for more than 95% coverage of every module; the gate below checks
       # each one, since --cov-fail-under only sees the total.
       - run: pytest -q --cov=custom_components/frigidaire --cov-report=term-missing --cov-report=json

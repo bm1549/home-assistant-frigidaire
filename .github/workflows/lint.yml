@@ -25,5 +25,5 @@ jobs:
         with:
           python-version: "3.14"
       # The pinned Home Assistant and library, which mypy reads types from.
-      - run: pip install -r requirements_test.txt
+      - run: python scripts/install_test_requirements.py
       - run: mypy
