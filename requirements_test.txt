@@ -1,4 +1,4 @@
 # Install with scripts/install_test_requirements.py, which adds the versions Home Assistant pins.
 pytest-homeassistant-custom-component==0.13.375
-frigidaire==2.0.0
+frigidaire==2.1.0
 mypy==2.4.1
