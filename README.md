@@ -284,7 +284,7 @@ requires over 95% test coverage of every module.
 ## Development
 
 ```bash
-pip install -r requirements_test.txt
+python scripts/install_test_requirements.py   # at the versions Home Assistant pins
 pytest --cov=custom_components/frigidaire --cov-report=term-missing --cov-report=json
 python scripts/check_coverage.py   # fails if any module is at 95% or below
 ```

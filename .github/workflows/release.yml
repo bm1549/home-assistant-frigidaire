@@ -10,6 +10,7 @@ on:
       - "docs/**"
       - "scripts/**"
       - "README.md"
+      - "AGENTS.md"
       - "requirements_test.txt"
       - "pyproject.toml"
       - ".gitignore"
